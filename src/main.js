@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router';
+import firebase from 'firebase/app';
 
 import { IonicVue } from '@ionic/vue';
 
@@ -22,6 +23,19 @@ import '@ionic/vue/css/display.css';
 
 /* Theme variables */
 import './theme/variables.css';
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBO-4kOq8hhx3mn00Hs71OA_J2486F-vhs",
+  authDomain: "musify-2020.firebaseapp.com",
+  databaseURL: "https://musify-2020.firebaseio.com",
+  projectId: "musify-2020",
+  storageBucket: "musify-2020.appspot.com",
+  messagingSenderId: "327374350549",
+  appId: "1:327374350549:web:e1b01c9171951fceae9a5c",
+  measurementId: "G-0FX9NMEL2D"
+};
+firebase.initializeApp(firebaseConfig);
 
 const app = createApp(App)
   .use(IonicVue)
