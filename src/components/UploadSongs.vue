@@ -101,7 +101,9 @@ export default {
     file: null,
     fileName: null,
     uploadValue: null,
+    uploadedImageValue: null,
     songUrl: null,
+    albumArt: null,
     picked: false,
     imageUrl: '',
     title: '',
@@ -125,7 +127,8 @@ export default {
     });
     fileReader.readAsArrayBuffer(this.file)
 } else {                                                 
-this.songUrl = null,                                            
+this.songUrl = null, 
+this.albumArt = null,                                           
 this.song = null                                             
 }
   },
@@ -160,15 +163,19 @@ this.song = null
   })
 },
   saveSong(){
-     // Save the file to Storage
-    const storageRef =  firebase.storage().ref(`songs/${this.album}/${this.title}/${this.fileName}`).put(this.song);   
-    storageRef.on('state_changed', snapshot =>{
+    const storageRef =  firebase.storage().ref(`songs/${this.album}/${this.title}/${this.fileName}`).put(this.song);
+    //const imageRef = firebase.storage().ref(`songs/${this.album}/${this.title}`);
+    
+    storageRef.on('state_changed', snapshot => {
       this.uploadValue = (snapshot.bytesTransferred/snapshot.totalBytes)*100;
     }, error => {console.log(error.message)},
     ()=>{this.uploadValue = 100;
     storageRef.snapshot.ref.getDownloadURL().then(downloadURL => {
       this.songUrl = downloadURL;
-    }).then(() => {
+     })//.then(() => {
+    //   imageRef.putString(this.imageUrl, 'data_url');
+    // })
+    .then(() => {
       firebase.firestore().collection('uploads').doc(this.title).set({
         trackName: this.title,
         albumName: this.album,
@@ -176,6 +183,7 @@ this.song = null
         trackNumber: this.track,
         year: this.year,
         songURL: this.songUrl,
+        albumArtUrl: this.imageUrl,
         uploadedAt: new Date()
       })
     })

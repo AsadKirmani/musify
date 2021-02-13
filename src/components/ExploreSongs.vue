@@ -10,12 +10,14 @@
         <ion-title>Musify</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
-        <ion-list v-for="album in albums" :key="album.uploadedAt">
-        <ion-item>{{album.trackName}}
-        <audio :src="album.Url" controls/>
-        </ion-item>
-        </ion-list>
+    <ion-content>
+        <ion-item v-for="album in albums" :key="album.src">
+        <ion-thumbnail>
+          <img :src="album.albumArt">
+        </ion-thumbnail>
+          <ion-label>{{album.trackName}}</ion-label>
+          <ion-icon slot="end" :icon="play" @click="playTrack(album)"></ion-icon>
+      </ion-item>
         <ion-button @click="openToast">Open Toast</ion-button>
     </ion-content>
   </ion-page>
@@ -27,15 +29,16 @@ import { IonPage,
 IonHeader, 
 IonToolbar, 
 IonTitle, 
-IonContent, 
-IonItem, 
-IonList, 
+IonContent,
+IonItem,
+IonThumbnail,
+IonLabel, 
 toastController,
 popoverController, 
 IonButton,
 IonButtons,
 IonIcon, } from '@ionic/vue'
-import {  ellipsisHorizontal, ellipsisVertical, } from 'ionicons/icons'
+import {  ellipsisHorizontal, ellipsisVertical, play} from 'ionicons/icons'
 import Popover from './Popover.vue'
 import firebase from 'firebase/app'
 import 'firebase/firestore'
@@ -46,9 +49,10 @@ export default {
     IonHeader, 
     IonToolbar, 
     IonTitle, 
-    IonContent, 
-    IonItem, 
-    IonList,
+    IonContent,
+    IonItem,
+    IonThumbnail,
+    IonLabel,
     IonButton,
     IonButtons,
     IonIcon, },
@@ -56,10 +60,15 @@ export default {
       return {
          ellipsisHorizontal,
          ellipsisVertical,
+         play,
       }
     },
     data: () => ({
      albums: [],
+     player: new Audio,
+     current:{},
+     duration: null,
+     isPlaying: false
     }),
       created(){
         firebase.firestore().collection('uploads').get().then((snapshot) => {
@@ -68,7 +77,8 @@ export default {
                   albumName: doc.data().albumName,
                   artistName: doc.data().artistName,
                   trackName: doc.data().trackName,
-                  Url: doc.data().songURL,
+                  src: doc.data().songURL,
+                  albumArt: doc.data().albumArtUrl,
                   year: doc.data().year,
                   uploadedAt: doc.data().uploadedAt
                 })
@@ -77,35 +87,34 @@ export default {
              
             }).catch(err => {
               console.log(err.message)
-            })
-        // this.generateTime();
-    },
-    computed:{
-       sources(){
-         return this.albums.map((album) => {
-         return album.Url
-         })
-       }
+            }),
+            this.generateTime()
     },
     methods:{
-        // playTrack(){
-        //    if(this.track.pause()){
-        //    this.track.play()
-        //    } else {
-        //      this.song.pause()
-        //    }
-        // },
-        // generateTime(){
-        //   let durmin = Math.floor(this.track.duration / 60)
-        //   let dursec = Math.floor(this.track.duration - durmin * 60)
-        //   if (durmin < 10) {
-        //     durmin = '0' + durmin
-        //   }
-        //   if (dursec < 10){
-        //     dursec = '0' + dursec
-        //   }
-        //   this.duration = durmin + ':' + dursec
-        // },
+         playTrack(album){
+            if(typeof album.src !== "undefined"){
+            this.current = album;
+            this.player.src = this.current.src
+           }
+             this.player.play()
+             this.isPlaying = true
+         },
+         pause() {
+            this.player.pause()
+            this.isPlaying = false
+         },
+         generateTime(){
+           let durmin = Math.floor(this.player.duration / 60)
+           let dursec = Math.floor(this.player.duration - durmin * 60)
+           if (durmin < 10) {
+             durmin = '0' + durmin
+           }
+           if (dursec < 10){
+             dursec = '0' + dursec
+           }
+           this.duration = durmin + ':' + dursec
+           console.log(this.duration)
+         },
         async openToast() {
       const toast = await toastController
         .create({

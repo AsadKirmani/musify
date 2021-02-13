@@ -2,6 +2,8 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router';
 import firebase from 'firebase/app';
+import VuePlyr from 'vue-plyr'
+import 'vue-plyr/dist/vue-plyr.css'
 
 import { IonicVue } from '@ionic/vue';
 
@@ -39,7 +41,8 @@ firebase.initializeApp(firebaseConfig);
 
 const app = createApp(App)
   .use(IonicVue)
-  .use(router);
+  .use(router)
+  .use(VuePlyr);
   
 router.isReady().then(() => {
   app.mount('#app');

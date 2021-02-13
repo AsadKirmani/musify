@@ -5,15 +5,11 @@ import Upload from '../views/Upload.vue'
 const routes = [
   {
     path: '/',
-    redirect: '/home'
+    component: Home
   },
   {
     path: '/uploads',
     component: Upload
-  },
-  {
-    path: '/home',
-    component: Home,  
   },
 ]
 
