@@ -11,15 +11,33 @@
       </ion-toolbar>
     </ion-header>
     <ion-content>
-        <ion-item v-for="album in albums" :key="album.src">
+      <ion-list class="ion-padding">
+        <ion-item v-for="song in songs" :key="song.src" @click="playTrack(song)" button="true">
         <ion-thumbnail>
-          <img :src="album.albumArt">
+          <img :src="song.albumArt">
         </ion-thumbnail>
-          <ion-label>{{album.trackName}}</ion-label>
-          <ion-icon slot="end" :icon="play" @click="playTrack(album)"></ion-icon>
+          <ion-label class="ion-padding">
+            <h3>{{song.trackName}}</h3>
+          <p>{{song.artistName}}</p>
+          </ion-label>
+          <p>{{duration}}</p>
       </ion-item>
+      </ion-list>
         <ion-button @click="openToast">Open Toast</ion-button>
     </ion-content>
+    <ion-footer>
+          <ion-item>
+            <ion-thumbnail>
+              <img :src="currentTrack.albumArt"/>
+            </ion-thumbnail>
+            <ion-label class="ion-padding">
+            <h3>{{currentTrack.trackName}}</h3>
+          <p>{{currentTrack.artistName}}</p>
+          </ion-label>
+            <ion-icon slot="end" :icon="play" @click="playTrack()" v-if="isPaused"></ion-icon>
+          <ion-icon slot="end" :icon="pause" @click="pauseTrack()" v-if="!isPaused"></ion-icon>
+          </ion-item>
+        </ion-footer>
   </ion-page>
 </template>
 
@@ -37,11 +55,14 @@ toastController,
 popoverController, 
 IonButton,
 IonButtons,
-IonIcon, } from '@ionic/vue'
-import {  ellipsisHorizontal, ellipsisVertical, play} from 'ionicons/icons'
+IonIcon,
+IonFooter,
+IonList } from '@ionic/vue'
+import {  ellipsisHorizontal, ellipsisVertical, play, pause} from 'ionicons/icons'
 import Popover from './Popover.vue'
 import firebase from 'firebase/app'
 import 'firebase/firestore'
+
 
 export default {
     name: 'ExploreSongs',
@@ -55,25 +76,33 @@ export default {
     IonLabel,
     IonButton,
     IonButtons,
-    IonIcon, },
+    IonIcon,
+    IonFooter,
+    IonList, },
     setup(){
       return {
          ellipsisHorizontal,
          ellipsisVertical,
          play,
+         pause,
       }
     },
     data: () => ({
-     albums: [],
-     player: new Audio,
-     current:{},
+     songs: [],
+     player: null,
+     currentTrack:{
+       
+     },
      duration: null,
-     isPlaying: false
+     isPlaying: false,
+     albumArt: null,
+     isPaused: true,
+     index: 0
     }),
       created(){
         firebase.firestore().collection('uploads').get().then((snapshot) => {
               snapshot.forEach((doc) => {
-                this.albums.push({
+                this.songs.push({
                   albumName: doc.data().albumName,
                   artistName: doc.data().artistName,
                   trackName: doc.data().trackName,
@@ -88,20 +117,38 @@ export default {
             }).catch(err => {
               console.log(err.message)
             }),
-            this.generateTime()
+            this.player = new Audio
+            this.player.onloadedmetadata = function()
+            {
+              this.generateTime()
+            }
+            
     },
     methods:{
-         playTrack(album){
-            if(typeof album.src !== "undefined"){
-            this.current = album;
-            this.player.src = this.current.src
-           }
+      shuffleArray(songs) {
+  for (let i = songs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [songs[i], songs[j]] = [songs[j], songs[i]];
+  }
+
+  return songs;
+},
+      setCurrentTrack() {
+       this.currentTrack = this.songs[this.index]
+       this.playTrack(this.currentTrack)
+      },
+         playTrack(song){
+            this.currentTrack = song;
+            this.player.src = this.currentTrack.src
              this.player.play()
+             this.index = this.songs.indexOf(this.currentTrack)
              this.isPlaying = true
+             this.isPaused = false
          },
-         pause() {
+         pauseTrack() {
             this.player.pause()
             this.isPlaying = false
+            this.isPaused = true
          },
          generateTime(){
            let durmin = Math.floor(this.player.duration / 60)
