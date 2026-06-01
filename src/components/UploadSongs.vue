@@ -9,24 +9,24 @@
     <ion-grid>
       <ion-row>
         <ion-col>
-          <ion-item v-if="album">
+          <ion-item v-if="picked">
     <ion-input placeholder="Album" v-model="album"></ion-input>
           </ion-item>
         </ion-col>
         <ion-col>
-          <ion-item v-if="title">
+          <ion-item v-if="picked">
     <ion-input placeholder="Title" v-model="title"></ion-input>
           </ion-item>
         </ion-col>
       </ion-row>
       <ion-row>
         <ion-col>
-          <ion-item v-if="artist">
+          <ion-item v-if="picked">
     <ion-input placeholder="Artist" v-model="artist"></ion-input>
           </ion-item>
         </ion-col>
         <ion-col>
-          <ion-item v-if="track">
+          <ion-item v-if="picked">
     <ion-input placeholder="Track No." v-model="track"></ion-input>
           </ion-item>
         </ion-col>
@@ -34,7 +34,10 @@
   </ion-grid>
   <ion-list>
   <ion-item lines="none" v-if="picked == false">
-    <input type="file" accept="audio" @change="filePicked"/>
+    <input type="file" accept="audio/*" @change="filePicked"/>
+  </ion-item>
+  <ion-item v-if="picked && fileName">
+    <p>Selected: {{ fileName }}</p>
   </ion-item>
   <ion-item v-if="imageUrl">
     <ion-thumbnail slot="start">
@@ -46,7 +49,7 @@
   <p>Uploaded {{uploadValue.toFixed() + "%"}}</p>
   </ion-item>
   </ion-list>
-  <ion-button @click="saveSong()" expand="block" class="ion-padding">Upload</ion-button>
+  <ion-button @click="saveSong()" :disabled="!song" expand="block" class="ion-padding">Upload</ion-button>
   </ion-content>
 </ion-page>
 </template>
@@ -113,37 +116,28 @@ export default {
     year: '',
   }),
   methods:{
-    onFilePicked(event) {
-    this.file = event.target.files[0];
-    if(this.file != undefined) {
-      this.fileName =  `${this.file.name}`;
-    if(this.fileName.lastIndexOf('.') <= 0) {                  
-      return alert('Please pick a valid file')                   
-      }
-       const fileReader = new FileReader();
-    fileReader.addEventListener('load', () => {                
-      this.songUrl = fileReader.result;
-    this.song= this.file;
-    });
-    fileReader.readAsArrayBuffer(this.file)
-} else {                                                 
-this.songUrl = null, 
-this.albumArt = null,                                           
-this.song = null                                             
-}
-  },
   filePicked(event){
-  var file = event.target.files[0]
+  const file = event.target.files[0]
+  if (!file) {
+    return;
+  }
+
   this.picked = true
   this.fileName = file.name;
+  this.song = file;
+
+  if (!this.title) {
+    this.title = this.fileName.replace(/\.[^/.]+$/, '');
+  }
+
   jsmediatags.read(file, {
     onSuccess: (tag) => {
        this.imageUrl = tag.tags.picture;
-       this.title = tag.tags.title,
-       this.artist = tag.tags.artist,
-       this.year = tag.tags.year,
-       this.album = tag.tags.album,
-       this.track = tag.tags.track
+       this.title = tag.tags.title || this.title,
+       this.artist = tag.tags.artist || this.artist,
+       this.year = tag.tags.year || this.year,
+       this.album = tag.tags.album || this.album,
+       this.track = tag.tags.track || this.track
      if(this.imageUrl){
        var base64String = "";
         for (var i = 0; i < this.imageUrl.data.length; i++) {
@@ -155,10 +149,10 @@ this.song = null
      } else {
         this.imageUrl = null;
      }
-     this.song = file;
     },
     onError: (error) => {
       console.log(error)
+      this.imageUrl = null;
     }
   })
 },
@@ -188,6 +182,7 @@ this.song = null
       })
     })
     .then(async () => {
+    localStorage.removeItem('musify:songs-cache:v1');
     this.uploadValue = null;
   const alert = await alertController
          .create({

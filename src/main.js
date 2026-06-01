@@ -23,19 +23,33 @@ import '@ionic/vue/css/text-transformation.css';
 import '@ionic/vue/css/flex-utils.css';
 import '@ionic/vue/css/display.css';
 
+
+
 /* Theme variables */
 import './theme/variables.css';
 
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+
+const readEnv = (key) => {
+  const value = process.env[key];
+  if (!value) {
+    return '';
+  }
+
+  return String(value).trim().replace(/,$/, '');
+};
+
+const projectId = readEnv('VUE_APP_projectId');
+const configuredBucket = readEnv('VUE_APP_storageBucket');
+const storageBucket = configuredBucket || `${projectId}.firebasestorage.app`;
+
 const firebaseConfig = {
-  apiKey: "AIzaSyBO-4kOq8hhx3mn00Hs71OA_J2486F-vhs",
-  authDomain: "musify-2020.firebaseapp.com",
-  databaseURL: "https://musify-2020.firebaseio.com",
-  projectId: "musify-2020",
-  storageBucket: "musify-2020.appspot.com",
-  messagingSenderId: "327374350549",
-  appId: "1:327374350549:web:e1b01c9171951fceae9a5c",
-  measurementId: "G-0FX9NMEL2D"
+  apiKey: readEnv('VUE_APP_apiKey'),
+  authDomain: readEnv('VUE_APP_authDomain'),
+  projectId,
+  storageBucket,
+  messagingSenderId: readEnv('VUE_APP_messagingSenderId'),
+  appId: readEnv('VUE_APP_appId'),
+  measurementId: readEnv('VUE_APP_measurementId')
 };
 firebase.initializeApp(firebaseConfig);
 

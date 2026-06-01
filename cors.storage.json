@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "http://localhost:8080",
+      "http://localhost:8100",
+      "https://musi-fy.web.app",
+      "https://musi-fy.firebaseapp.com"
+    ],
+    "method": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Authorization", "x-goog-resumable"],
+    "maxAgeSeconds": 3600
+  }
+]
