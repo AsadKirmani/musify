@@ -4,7 +4,7 @@
   </ion-content>
 </template>
 
-<script lang="ts">
+<script>
 import { IonContent } from '@ionic/vue';
 import  ExploreSongs  from '../components/ExploreSongs.vue';
 

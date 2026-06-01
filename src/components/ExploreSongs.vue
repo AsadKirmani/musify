@@ -60,8 +60,8 @@ IonFooter,
 IonList } from '@ionic/vue'
 import {  ellipsisHorizontal, ellipsisVertical, play, pause} from 'ionicons/icons'
 import Popover from './Popover.vue'
-import firebase from 'firebase/app'
-import 'firebase/firestore'
+import firebase from 'firebase/compat/app'
+import 'firebase/compat/firestore'
 
 
 export default {

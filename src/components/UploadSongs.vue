@@ -68,10 +68,10 @@ import {
          IonRow,
          IonThumbnail } from '@ionic/vue';
 import { ref } from 'vue'
-import firebase from 'firebase/app'
-import 'firebase/storage'
-import 'firebase/firestore'
-const jsmediatags = require('jsmediatags');
+import firebase from 'firebase/compat/app'
+import 'firebase/compat/storage'
+import 'firebase/compat/firestore'
+const jsmediatags = require('jsmediatags/dist/jsmediatags.min.js');
 
 export default {
   name: 'UploadSongs',
