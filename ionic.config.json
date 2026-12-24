@@ -1,8 +1,0 @@
-{
-  "name": "Musify",
-  "integrations": {
-    "capacitor": {}
-  },
-  "type": "vue",
-  "id": "656703d3"
-}

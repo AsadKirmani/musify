@@ -1,62 +1,24 @@
-# Specifies intentionally untracked files to ignore when using Git
-# http://git-scm.com/docs/gitignore
-
-*~
-*.sw[mnpcod]
-.tmp
-*.tmp
-*.tmp.*
-*.sublime-project
-*.sublime-workspace
-.DS_Store
-Thumbs.db
-UserInterfaceState.xcuserstate
-$RECYCLE.BIN/
-
+# Logs
+logs
 *.log
-log.txt
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Environment files (keep templates tracked)
-.env
-.env.*
-!.env.example
-!.env.sample
-!.env.template
+node_modules
+dist
+dist-ssr
+*.local
 
-# Secrets and credentials
-*.pem
-*.key
-*.p12
-*.pfx
-*.jks
-*.keystore
-*.mobileprovision
-firebase-adminsdk-*.json
-*serviceAccount*.json
-gcp-sa-key*.json
-google-services.json
-GoogleService-Info.plist
-
-# Local Firebase cache/state
-/.firebase/
-
-/.idea
-/.ionic
-/.sass-cache
-/.sourcemaps
-/.versions
-/.vscode
-/coverage
-/dist
-/node_modules
-/platforms
-/plugins
-/www
-
-# Android local machine config
-/android/.gradle/
-/android/local.properties
-
-# Optional local editor/task artifacts
-.history/
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
