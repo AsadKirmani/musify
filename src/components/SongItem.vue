@@ -2,10 +2,14 @@
   <ion-item button :detail="false" @click="emit('select', song)">
     <ion-thumbnail slot="start" class="song-thumb">
       <img
-        :src="song.coverUrl || '/default-cover.svg'"
+        v-if="song.coverUrl && !hasCoverError"
+        :src="song.coverUrl"
         :alt="song.title"
-        @error="onImageError"
+        @error="hasCoverError = true"
       />
+      <div v-else class="cover-fallback" aria-hidden="true">
+        <ion-icon :icon="musicalNotes" />
+      </div>
     </ion-thumbnail>
 
     <ion-label>
@@ -27,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import {
   IonItem,
   IonThumbnail,
@@ -34,11 +39,11 @@ import {
   IonIcon,
   IonNote,
 } from '@ionic/vue'
-import { volumeHigh } from 'ionicons/icons'
+import { volumeHigh, musicalNotes } from 'ionicons/icons'
 import type { Song } from '../types/song'
 import { formatTime } from '../utils/format'
 
-defineProps<{
+const props = defineProps<{
   song: Song
   isActive: boolean
   isPlaying: boolean
@@ -48,17 +53,31 @@ const emit = defineEmits<{
   (e: 'select', song: Song): void
 }>()
 
-function onImageError(event: Event) {
-  const img = event.target as HTMLImageElement
-  if (!img.src.endsWith('/default-cover.svg')) {
-    img.src = '/default-cover.svg'
+const hasCoverError = ref(false)
+
+watch(
+  () => props.song.coverUrl,
+  () => {
+    hasCoverError.value = false
   }
-}
+)
 </script>
 
 <style scoped>
 .song-thumb {
   --border-radius: 8px;
+}
+
+.cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ion-color-step-100, rgba(128, 128, 128, 0.16));
+  color: var(--ion-color-medium);
+  font-size: 24px;
 }
 
 .active-title {
