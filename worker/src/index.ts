@@ -116,8 +116,7 @@ async function destroyCloudinaryAsset(
   let data: CloudinaryDestroyResponse = {};
   try {
     data = (await response.json()) as CloudinaryDestroyResponse;
-  } catch {
-  }
+  } catch {}
 
   if (!response.ok) {
     throw new Error(
@@ -258,6 +257,16 @@ export default {
       method: "DELETE",
       headers: { Authorization: `Bearer ${idToken}` },
     });
+    // Best-effort cleanup for optional lyrics/{songId} document
+    const lyricsDocUrl = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/lyrics/${encodeURIComponent(songId)}`;
+    try {
+      await fetch(lyricsDocUrl, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+    } catch {
+      // Non-critical cleanup; ignore errors so song deletion still succeeds
+    }
 
     if (!deleteRes.ok && deleteRes.status !== 404) {
       return jsonResponse(

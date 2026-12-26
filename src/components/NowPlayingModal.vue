@@ -7,8 +7,14 @@
                         <ion-icon slot="icon-only" :icon="chevronDown" />
                     </ion-button>
                 </ion-buttons>
-                <ion-title class="sheet-title">Now Playing</ion-title>
+                <ion-title class="sheet-title">
+                    {{ showLyrics ? "Lyrics" : "Now Playing" }}
+                </ion-title>
                 <ion-buttons slot="end">
+                    <ion-button :color="showLyrics ? 'primary' : undefined"
+                        :aria-label="showLyrics ? 'Show artwork' : 'Show lyrics'" @click="showLyrics = !showLyrics">
+                        <ion-icon slot="icon-only" :icon="readerOutline" />
+                    </ion-button>
                     <ion-button aria-label="Open queue" @click="isQueueOpen = true">
                         <ion-icon slot="icon-only" :icon="listOutline" />
                     </ion-button>
@@ -16,28 +22,53 @@
             </ion-toolbar>
         </ion-header>
 
-        <ion-content v-if="player.currentSong" class="now-playing-content">
-            <div class="player-shell">
+        <ion-content v-if="player.currentSong" class="now-playing-content" :scroll-y="!showLyrics">
+            <div class="player-shell" :class="{ 'lyrics-mode': showLyrics }">
                 <div v-if="player.currentSong.coverUrl && !hasCoverError" class="ambient-bg"
                     :style="{ backgroundImage: `url(${player.currentSong.coverUrl})` }" aria-hidden="true" />
 
-                <div class="artwork-wrap">
-                    <img v-if="player.currentSong.coverUrl && !hasCoverError" :src="player.currentSong.coverUrl"
-                        :alt="player.currentSong.title" class="artwork-img" @error="hasCoverError = true" />
-                    <div v-else class="artwork-fallback" aria-hidden="true">
-                        <ion-icon :icon="musicalNotes" />
+                <!-- Artwork mode -->
+                <template v-if="!showLyrics">
+                    <div class="artwork-wrap">
+                        <img v-if="player.currentSong.coverUrl && !hasCoverError" :src="player.currentSong.coverUrl"
+                            :alt="player.currentSong.title" class="artwork-img" @error="hasCoverError = true" />
+                        <div v-else class="artwork-fallback" aria-hidden="true">
+                            <ion-icon :icon="musicalNotes" />
+                        </div>
                     </div>
-                </div>
 
-                <div class="track-header">
-                    <h2 class="track-title">{{ player.currentSong.title }}</h2>
-                    <p class="track-subtitle">
-                        {{ player.currentSong.artist }}
-                        <span v-if="player.currentSong.album">
-                            • {{ player.currentSong.album }}
-                        </span>
-                    </p>
-                </div>
+                    <div class="track-header">
+                        <h2 class="track-title">{{ player.currentSong.title }}</h2>
+                        <p class="track-subtitle">
+                            {{ player.currentSong.artist }}
+                            <span v-if="player.currentSong.album">
+                                • {{ player.currentSong.album }}
+                            </span>
+                        </p>
+                    </div>
+                </template>
+
+                <!-- Lyrics mode -->
+                <template v-else>
+                    <div class="track-header compact-header">
+                        <h2 class="track-title compact-title">
+                            {{ player.currentSong.title }}
+                        </h2>
+                        <p class="track-subtitle compact-subtitle">
+                            {{ player.currentSong.artist }}
+                        </p>
+                    </div>
+
+                    <div class="lyrics-stage">
+                        <LyricsView :song-id="player.currentSong.id" :lyrics="currentSavedLyrics"
+                            :preview-lyrics="previewLyrics" :current-time="displayTime" :is-loading="isLoadingLyrics"
+                            :is-fetching-online="isFetchingOnline" :is-saving="isSavingLyrics"
+                            :error-message="lyricsError" :info-message="lyricsInfo" :can-edit="canEditLyrics"
+                            :offset-ms="localOffsetMs" @seek="player.seek" @fetch-online="handleFetchOnlineLyrics"
+                            @open-editor="isLyricsEditorOpen = true" @adjust-offset="handleAdjustOffset"
+                            @save-preview="handleSavePreview" @discard-preview="discardPreview" />
+                    </div>
+                </template>
 
                 <p v-if="player.errorMessage" class="player-error">
                     {{ player.errorMessage }}
@@ -106,10 +137,14 @@
     </ion-modal>
 
     <QueueModal :is-open="isQueueOpen" @close="isQueueOpen = false" />
+
+    <LyricsEditorModal v-if="player.currentSong" :is-open="isLyricsEditorOpen" :song="player.currentSong"
+        :existing-lyrics="currentSavedLyrics" :initial-text="editorInitialText" @close="isLyricsEditorOpen = false"
+        @saved="handleLyricsSaved" @deleted="handleLyricsDeleted" />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onBeforeUnmount } from "vue";
 import {
     IonModal,
     IonHeader,
@@ -120,6 +155,7 @@ import {
     IonContent,
     IonIcon,
     actionSheetController,
+    toastController,
     type ActionSheetButton,
 } from "@ionic/vue";
 import {
@@ -132,14 +168,25 @@ import {
     shuffle,
     repeat,
     listOutline,
+    readerOutline,
     speedometerOutline,
     moonOutline,
 } from "ionicons/icons";
+import { useAuthStore } from "../stores/auth";
 import { PLAYBACK_RATES, usePlayerStore } from "../stores/player";
+import type { FetchedLyricsResult, SongLyrics } from "../types/lyrics";
+import {
+    fetchLyricsFromLrclib,
+    fetchSongLyrics,
+    saveSongLyrics,
+} from "../services/lyrics";
+import { clampOffsetMs, parseLrc } from "../utils/lrc";
 import { formatTime } from "../utils/format";
 import QueueModal from "./QueueModal.vue";
+import LyricsView from "./LyricsView.vue";
+import LyricsEditorModal from "./LyricsEditorModal.vue";
 
-defineProps<{
+const props = defineProps<{
     isOpen: boolean;
 }>();
 
@@ -147,11 +194,26 @@ const emit = defineEmits<{
     (e: "close"): void;
 }>();
 
+const authStore = useAuthStore();
 const player = usePlayerStore();
+
 const isSeeking = ref(false);
 const seekPreview = ref(0);
 const hasCoverError = ref(false);
 const isQueueOpen = ref(false);
+
+// Lyrics state
+const showLyrics = ref(false);
+const isLyricsEditorOpen = ref(false);
+const lyricsCache = ref<Record<string, SongLyrics | null>>({});
+const previewLyrics = ref<FetchedLyricsResult | null>(null);
+const isLoadingLyrics = ref(false);
+const isFetchingOnline = ref(false);
+const isSavingLyrics = ref(false);
+const lyricsError = ref("");
+const lyricsInfo = ref("");
+const localOffsetMs = ref(0);
+let offsetSaveTimer: number | null = null;
 
 const sliderMax = computed(() =>
     player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0,
@@ -176,6 +238,208 @@ const sleepTimerLabel = computed(() => {
     return "Sleep";
 });
 
+const canEditLyrics = computed(() => {
+    const song = player.currentSong;
+    return Boolean(
+        song &&
+        authStore.isAuthenticated &&
+        authStore.user?.uid &&
+        song.ownerId === authStore.user.uid,
+    );
+});
+
+const currentSavedLyrics = computed<SongLyrics | null>(() => {
+    const id = player.currentSong?.id;
+    if (!id) return null;
+    return lyricsCache.value[id] ?? null;
+});
+
+const editorInitialText = computed<string | undefined>(() => {
+    if (previewLyrics.value) {
+        return (
+            previewLyrics.value.syncedLyrics ?? previewLyrics.value.plainLyrics ?? ""
+        );
+    }
+    return undefined;
+});
+
+function clearOffsetSaveTimer() {
+    if (offsetSaveTimer !== null) {
+        window.clearTimeout(offsetSaveTimer);
+        offsetSaveTimer = null;
+    }
+}
+
+function resetTransientLyricsState() {
+    previewLyrics.value = null;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+    isFetchingOnline.value = false;
+    clearOffsetSaveTimer();
+    const saved = currentSavedLyrics.value;
+    localOffsetMs.value = saved?.offsetMs ?? 0;
+}
+
+async function showToast(message: string, color: "success" | "danger") {
+    const toast = await toastController.create({
+        message,
+        duration: 2400,
+        color,
+    });
+    await toast.present();
+}
+
+async function ensureLyricsLoaded(songId: string) {
+    if (songId in lyricsCache.value) {
+        localOffsetMs.value = lyricsCache.value[songId]?.offsetMs ?? 0;
+        return;
+    }
+
+    isLoadingLyrics.value = true;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+
+    try {
+        const result = await fetchSongLyrics(songId);
+        if (player.currentSong?.id !== songId) return;
+        lyricsCache.value[songId] = result;
+        localOffsetMs.value = result?.offsetMs ?? 0;
+    } catch (err) {
+        if (player.currentSong?.id !== songId) return;
+        lyricsError.value =
+            err instanceof Error ? err.message : "Failed to load lyrics.";
+    } finally {
+        if (player.currentSong?.id === songId) {
+            isLoadingLyrics.value = false;
+        }
+    }
+}
+
+async function handleFetchOnlineLyrics() {
+    const song = player.currentSong;
+    if (!song) return;
+
+    const targetSongId = song.id;
+    isFetchingOnline.value = true;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+
+    try {
+        const fetched = await fetchLyricsFromLrclib(song);
+        if (player.currentSong?.id !== targetSongId) return;
+
+        if (!fetched) {
+            lyricsInfo.value =
+                "No matching lyrics found online. You can add or upload .lrc lyrics manually.";
+            return;
+        }
+
+        if (fetched.isInstrumental) {
+            lyricsInfo.value = "This track is listed as instrumental.";
+            return;
+        }
+
+        previewLyrics.value = fetched;
+        const embeddedOffset = fetched.syncedLyrics
+            ? parseLrc(fetched.syncedLyrics).offsetMs
+            : 0;
+        localOffsetMs.value = embeddedOffset;
+    } catch (err) {
+        if (player.currentSong?.id !== targetSongId) return;
+        lyricsError.value =
+            err instanceof Error ? err.message : "Failed to fetch lyrics online.";
+    } finally {
+        if (player.currentSong?.id === targetSongId) {
+            isFetchingOnline.value = false;
+        }
+    }
+}
+
+async function handleSavePreview() {
+    const song = player.currentSong;
+    const preview = previewLyrics.value;
+    if (!song || !preview || !canEditLyrics.value) return;
+
+    isSavingLyrics.value = true;
+    lyricsError.value = "";
+
+    try {
+        const saved = await saveSongLyrics({
+            songId: song.id,
+            ownerId: song.ownerId,
+            syncedLyrics: preview.syncedLyrics,
+            plainLyrics: preview.plainLyrics,
+            source: "lrclib",
+            offsetMs: localOffsetMs.value,
+        });
+        lyricsCache.value[song.id] = saved;
+        previewLyrics.value = null;
+        lyricsInfo.value = "";
+        await showToast("Lyrics saved to library.", "success");
+    } catch (err) {
+        lyricsError.value =
+            err instanceof Error ? err.message : "Failed to save lyrics.";
+    } finally {
+        isSavingLyrics.value = false;
+    }
+}
+
+function discardPreview() {
+    previewLyrics.value = null;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+    localOffsetMs.value = currentSavedLyrics.value?.offsetMs ?? 0;
+}
+
+function handleAdjustOffset(deltaMs: number) {
+    const nextOffset = clampOffsetMs(localOffsetMs.value + deltaMs);
+    localOffsetMs.value = nextOffset;
+
+    // Persist automatically when owner tweaks saved lyrics (debounced)
+    const song = player.currentSong;
+    const saved = currentSavedLyrics.value;
+    if (!song || !saved || previewLyrics.value || !canEditLyrics.value) return;
+
+    const snapshot = {
+        songId: song.id,
+        ownerId: song.ownerId,
+        syncedLyrics: saved.syncedLyrics,
+        plainLyrics: saved.plainLyrics,
+        source: saved.source,
+        offsetMs: nextOffset,
+    };
+
+    clearOffsetSaveTimer();
+    offsetSaveTimer = window.setTimeout(async () => {
+        try {
+            const updated = await saveSongLyrics(snapshot);
+            lyricsCache.value[snapshot.songId] = updated;
+        } catch {
+            // Keep local offset active even if background save fails
+        }
+    }, 700);
+}
+
+async function handleLyricsSaved(saved: SongLyrics) {
+    lyricsCache.value[saved.songId] = saved;
+    previewLyrics.value = null;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+    localOffsetMs.value = saved.offsetMs;
+    isLyricsEditorOpen.value = false;
+    await showToast("Lyrics saved.", "success");
+}
+
+async function handleLyricsDeleted(songId: string) {
+    lyricsCache.value[songId] = null;
+    previewLyrics.value = null;
+    lyricsError.value = "";
+    lyricsInfo.value = "";
+    localOffsetMs.value = 0;
+    isLyricsEditorOpen.value = false;
+    await showToast("Lyrics removed.", "success");
+}
+
 watch(
     () => player.currentSong?.coverUrl,
     () => {
@@ -188,8 +452,25 @@ watch(
     (id) => {
         isSeeking.value = false;
         seekPreview.value = 0;
+        resetTransientLyricsState();
         if (!id) {
             isQueueOpen.value = false;
+            isLyricsEditorOpen.value = false;
+            showLyrics.value = false;
+            return;
+        }
+        if (props.isOpen && showLyrics.value) {
+            void ensureLyricsLoaded(id);
+        }
+    },
+);
+
+watch(
+    () => [props.isOpen, showLyrics.value] as const,
+    ([open, lyricsVisible]) => {
+        const id = player.currentSong?.id;
+        if (open && lyricsVisible && id) {
+            void ensureLyricsLoaded(id);
         }
     },
 );
@@ -264,6 +545,10 @@ async function openSleepTimerPicker() {
     });
     await sheet.present();
 }
+
+onBeforeUnmount(() => {
+    clearOffsetSaveTimer();
+});
 </script>
 
 <style scoped>
@@ -289,6 +574,12 @@ async function openSleepTimerPicker() {
     margin: 0 auto;
 }
 
+.player-shell.lyrics-mode {
+    height: 100%;
+    padding-top: 8px;
+    gap: 12px;
+}
+
 .ambient-bg {
     position: absolute;
     inset: -40px;
@@ -303,6 +594,7 @@ async function openSleepTimerPicker() {
 
 .artwork-wrap,
 .track-header,
+.lyrics-stage,
 .player-error,
 .controls-group {
     position: relative;
@@ -340,6 +632,11 @@ async function openSleepTimerPicker() {
     text-align: center;
 }
 
+.compact-header {
+    text-align: left;
+    padding: 0 2px;
+}
+
 .track-title {
     margin: 0;
     font-size: 22px;
@@ -347,10 +644,30 @@ async function openSleepTimerPicker() {
     line-height: 1.25;
 }
 
+.compact-title {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .track-subtitle {
     margin: 6px 0 0;
     font-size: 14px;
     color: var(--ion-color-medium);
+}
+
+.compact-subtitle {
+    margin-top: 2px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lyrics-stage {
+    flex: 1;
+    min-height: 0;
 }
 
 .player-error {
@@ -364,6 +681,7 @@ async function openSleepTimerPicker() {
     display: flex;
     flex-direction: column;
     gap: 16px;
+    flex-shrink: 0;
 }
 
 .seek-section {

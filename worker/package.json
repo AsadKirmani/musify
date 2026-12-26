@@ -5,13 +5,16 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "cf build",
+    "cf-typegen": "cf workers types"
   },
   "dependencies": {
     "jose": "^6.3.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",
+    "cf": "^1.4.0",
     "typescript": "^7.1.2",
     "wrangler": "^4.177.0"
   }

@@ -2,6 +2,28 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Assumed Data Model — Collection: songs/{songId}
+    // - title: string (required, 1..150)
+    // - artist: string (required, 1..150)
+    // - album: string (required, 0..150)
+    // - year: string (optional, <= 10)
+    // - trackNumber: number (optional, 0..9999)
+    // - durationSeconds: number (required, 0..86400)
+    // - audioUrl: string (required, https://, <= 1000)
+    // - audioPublicId: string (required, 1..300)
+    // - coverUrl: string (optional, https://, <= 1000)
+    // - coverPublicId: string (optional, <= 300)
+    // - ownerId: string (required, auth.uid, immutable)
+    // - createdAt: timestamp (required, server time on create, immutable)
+    //
+    // Assumed Data Model — Collection: lyrics/{songId}
+    // - songId: string (required, matches document ID, 1..200)
+    // - ownerId: string (required, auth.uid & matches parent song ownerId, immutable)
+    // - syncedLyrics: string (optional, <= 100000)
+    // - plainLyrics: string (optional, <= 100000)
+    // - source: string (required, 'manual' | 'lrclib')
+    // - offsetMs: number (optional, -60000..60000)
+    // - updatedAt: timestamp (required, server time)
 
     function isAuthenticated() {
       return request.auth != null;
@@ -16,6 +38,10 @@ service cloud.firestore {
     function isValidOptionalString(data, field, maxLen) {
       return !(field in data)
         || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isNonEmptyStringField(data, field) {
+      return field in data && data[field] is string && data[field].size() > 0;
     }
 
     function isValidSong(data) {
@@ -45,7 +71,34 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidLyrics(data, expectedSongId) {
+      let allowedKeys = [
+        'songId', 'ownerId', 'syncedLyrics', 'plainLyrics',
+        'source', 'offsetMs', 'updatedAt'
+      ];
+      let requiredKeys = ['songId', 'ownerId', 'source', 'updatedAt'];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.songId is string && data.songId == expectedSongId && data.songId.size() <= 200
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.source is string && data.source in ['manual', 'lrclib']
+        && isValidOptionalString(data, 'syncedLyrics', 100000)
+        && isValidOptionalString(data, 'plainLyrics', 100000)
+        && (isNonEmptyStringField(data, 'syncedLyrics') || isNonEmptyStringField(data, 'plainLyrics'))
+        && (!('offsetMs' in data) || (data.offsetMs is number && data.offsetMs >= -60000 && data.offsetMs <= 60000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isSongOwner(songId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/songs/$(songId))
+        && get(/databases/$(database)/documents/songs/$(songId)).data.ownerId == request.auth.uid;
+    }
+
     match /songs/{songId} {
+      // Anyone can read songs; change to `if isAuthenticated();` for a private library
+      allow read: if true;
 
       allow create: if isAuthenticated()
         && isValidSong(request.resource.data)
@@ -57,6 +110,25 @@ service cloud.firestore {
         && isValidSong(request.resource.data)
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /lyrics/{songId} {
+      // Anyone can read lyrics; change to `if isAuthenticated();` for a private library
+      allow read: if true;
+
+      allow create: if isSongOwner(songId)
+        && isValidLyrics(request.resource.data, songId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSongOwner(songId)
+        && resource.data.ownerId == request.auth.uid
+        && isValidLyrics(request.resource.data, songId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.updatedAt == request.time;
 
       allow delete: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid;
