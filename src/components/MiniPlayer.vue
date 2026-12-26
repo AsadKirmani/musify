@@ -30,7 +30,7 @@
               type="button"
               class="track-trigger"
               aria-label="Open Now Playing"
-              @click="openPlayer('artwork')"
+              @click="openPlayer()"
             >
               <div class="dock-thumb">
                 <img
@@ -353,7 +353,6 @@ watch(
 );
 
 function openPlayer() {
-  sheetInitialView.value = view;
   isSheetOpen.value = true;
 }
 
