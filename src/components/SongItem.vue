@@ -1,12 +1,8 @@
 <template>
   <ion-item button :detail="false" @click="emit('select', song)">
     <ion-thumbnail slot="start" class="song-thumb">
-      <img
-        v-if="song.coverUrl && !hasCoverError"
-        :src="song.coverUrl"
-        :alt="song.title"
-        @error="hasCoverError = true"
-      />
+      <img v-if="song.coverUrl && !hasCoverError" :src="song.coverUrl" :alt="song.title"
+        @error="hasCoverError = true" />
       <div v-else class="cover-fallback" aria-hidden="true">
         <ion-icon :icon="musicalNotes" />
       </div>
@@ -17,16 +13,15 @@
       <p>{{ song.artist }}</p>
     </ion-label>
 
-    <ion-icon
-      v-if="isActive && isPlaying"
-      slot="end"
-      :icon="volumeHigh"
-      color="primary"
-      aria-label="Playing"
-    />
+    <ion-icon v-if="isActive && isPlaying" slot="end" :icon="volumeHigh" color="primary" aria-label="Playing" />
     <ion-note v-else slot="end">
       {{ song.durationSeconds > 0 ? formatTime(song.durationSeconds) : '--:--' }}
     </ion-note>
+
+    <ion-button v-if="canManage" slot="end" fill="clear" size="small" color="medium" aria-label="Song options"
+      @click.stop="emit('manage', song)">
+      <ion-icon slot="icon-only" :icon="ellipsisVertical" />
+    </ion-button>
   </ion-item>
 </template>
 
@@ -38,8 +33,9 @@ import {
   IonLabel,
   IonIcon,
   IonNote,
+  IonButton,
 } from '@ionic/vue'
-import { volumeHigh, musicalNotes } from 'ionicons/icons'
+import { volumeHigh, musicalNotes, ellipsisVertical } from 'ionicons/icons'
 import type { Song } from '../types/song'
 import { formatTime } from '../utils/format'
 
@@ -47,10 +43,12 @@ const props = defineProps<{
   song: Song
   isActive: boolean
   isPlaying: boolean
+  canManage?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'select', song: Song): void
+  (e: 'manage', song: Song): void
 }>()
 
 const hasCoverError = ref(false)

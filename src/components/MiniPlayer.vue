@@ -1,114 +1,93 @@
 <template>
-  <div v-if="player.currentSong" class="mini-player">
-    <p v-if="player.errorMessage" class="player-error">
-      {{ player.errorMessage }}
-    </p>
+  <template v-if="player.currentSong">
+    <div class="mini-player">
+      <p v-if="player.errorMessage" class="player-error">
+        {{ player.errorMessage }}
+      </p>
 
-    <div class="seek-row">
-      <ion-text color="medium" class="time-label">
-        {{ formatTime(isSeeking ? seekPreview : player.currentTime) }}
-      </ion-text>
+      <div class="seek-row">
+        <ion-text color="medium" class="time-label">
+          {{ formatTime(displayTime) }}
+        </ion-text>
 
-      <ion-range
-        class="seek-bar"
-        :min="0"
-        :max="player.duration > 0 ? player.duration : 1"
-        :value="isSeeking ? seekPreview : player.currentTime"
-        @ionInput="onSeekInput"
-        @ionChange="onSeekChange"
-      />
+        <input type="range" class="seek-bar" aria-label="Seek audio position" :min="0"
+          :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime" :disabled="sliderMax <= 0"
+          :style="{ '--progress': `${displayPercent}%` }" @input="onSeekInput" @change="onSeekCommit"
+          @pointercancel="cancelSeeking" @blur="cancelSeeking" />
 
-      <ion-text color="medium" class="time-label">
-        {{ formatTime(player.duration) }}
-      </ion-text>
-    </div>
+        <ion-text color="medium" class="time-label">
+          {{ formatTime(sliderMax) }}
+        </ion-text>
+      </div>
 
-    <div class="controls-row">
-      <ion-thumbnail class="mini-thumb">
-        <img
-          v-if="player.currentSong.coverUrl && !hasCoverError"
-          :src="player.currentSong.coverUrl"
-          :alt="player.currentSong.title"
-          @error="hasCoverError = true"
-        />
-        <div v-else class="cover-fallback" aria-hidden="true">
-          <ion-icon :icon="musicalNotes" />
+      <div class="controls-row">
+        <button type="button" class="track-trigger" aria-label="Open full player" @click="isSheetOpen = true">
+          <ion-thumbnail class="mini-thumb">
+            <img v-if="player.currentSong.coverUrl && !hasCoverError" :src="player.currentSong.coverUrl"
+              :alt="player.currentSong.title" @error="hasCoverError = true" />
+            <div v-else class="cover-fallback" aria-hidden="true">
+              <ion-icon :icon="musicalNotes" />
+            </div>
+          </ion-thumbnail>
+
+          <div class="track-meta">
+            <div class="track-title">{{ player.currentSong.title }}</div>
+            <div class="track-artist">{{ player.currentSong.artist }}</div>
+          </div>
+        </button>
+
+        <div class="buttons">
+          <ion-button fill="clear" size="small" aria-label="Previous song" @click="player.prev()">
+            <ion-icon slot="icon-only" :icon="playSkipBack" />
+          </ion-button>
+
+          <ion-button fill="clear" aria-label="Play or pause" @click="player.togglePlay()">
+            <ion-icon slot="icon-only" :icon="player.isPlaying ? pause : play" />
+          </ion-button>
+
+          <ion-button fill="clear" size="small" aria-label="Next song" @click="player.next()">
+            <ion-icon slot="icon-only" :icon="playSkipForward" />
+          </ion-button>
         </div>
-      </ion-thumbnail>
-
-      <div class="track-meta">
-        <div class="track-title">{{ player.currentSong.title }}</div>
-        <div class="track-artist">{{ player.currentSong.artist }}</div>
-      </div>
-
-      <div class="buttons">
-        <ion-button
-          fill="clear"
-          size="small"
-          :color="player.isShuffle ? 'primary' : 'medium'"
-          aria-label="Toggle shuffle"
-          @click="player.toggleShuffle()"
-        >
-          <ion-icon slot="icon-only" :icon="shuffle" />
-        </ion-button>
-
-        <ion-button
-          fill="clear"
-          size="small"
-          aria-label="Previous song"
-          @click="player.prev()"
-        >
-          <ion-icon slot="icon-only" :icon="playSkipBack" />
-        </ion-button>
-
-        <ion-button
-          fill="clear"
-          aria-label="Play or pause"
-          @click="player.togglePlay()"
-        >
-          <ion-icon
-            slot="icon-only"
-            :icon="player.isPlaying ? pause : play"
-          />
-        </ion-button>
-
-        <ion-button
-          fill="clear"
-          size="small"
-          aria-label="Next song"
-          @click="player.next()"
-        >
-          <ion-icon slot="icon-only" :icon="playSkipForward" />
-        </ion-button>
       </div>
     </div>
-  </div>
+
+    <NowPlayingModal :is-open="isSheetOpen" @close="isSheetOpen = false" />
+  </template>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import {
-  IonButton,
-  IonIcon,
-  IonRange,
-  IonThumbnail,
-  IonText,
-} from '@ionic/vue'
+import { ref, computed, watch } from 'vue'
+import { IonButton, IonIcon, IonThumbnail, IonText } from '@ionic/vue'
 import {
   play,
   pause,
   playSkipBack,
   playSkipForward,
-  shuffle,
   musicalNotes,
 } from 'ionicons/icons'
 import { usePlayerStore } from '../stores/player'
 import { formatTime } from '../utils/format'
+import NowPlayingModal from './NowPlayingModal.vue'
 
 const player = usePlayerStore()
 const isSeeking = ref(false)
 const seekPreview = ref(0)
 const hasCoverError = ref(false)
+const isSheetOpen = ref(false)
+
+const sliderMax = computed(() =>
+  player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0
+)
+
+const displayTime = computed(() =>
+  isSeeking.value ? seekPreview.value : player.currentTime
+)
+
+const displayPercent = computed(() => {
+  if (sliderMax.value <= 0) return 0
+  return Math.min(100, Math.max(0, (displayTime.value / sliderMax.value) * 100))
+})
 
 watch(
   () => player.currentSong?.coverUrl,
@@ -117,20 +96,35 @@ watch(
   }
 )
 
-function onSeekInput(event: CustomEvent) {
-  const val = event.detail.value
-  if (typeof val === 'number') {
+watch(
+  () => player.currentSong?.id,
+  (id) => {
+    isSeeking.value = false
+    seekPreview.value = 0
+    if (!id) {
+      isSheetOpen.value = false
+    }
+  }
+)
+
+function onSeekInput(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value)
+  if (Number.isFinite(value)) {
     isSeeking.value = true
-    seekPreview.value = val
+    seekPreview.value = value
   }
 }
 
-function onSeekChange(event: CustomEvent) {
-  const val = event.detail.value
+function onSeekCommit(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value)
   isSeeking.value = false
-  if (typeof val === 'number') {
-    player.seek(val)
+  if (Number.isFinite(value)) {
+    player.seek(value)
   }
+}
+
+function cancelSeeking() {
+  isSeeking.value = false
 }
 </script>
 
@@ -156,12 +150,62 @@ function onSeekChange(event: CustomEvent) {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 4px;
 }
 
 .seek-bar {
   flex: 1;
-  padding-top: 0;
-  padding-bottom: 0;
+  min-width: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.seek-bar:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.seek-bar::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+      var(--ion-color-primary) var(--progress, 0%),
+      var(--ion-color-step-200, rgba(128, 128, 128, 0.35)) var(--progress, 0%));
+}
+
+.seek-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ion-color-primary);
+  margin-top: -4px;
+}
+
+.seek-bar::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ion-color-step-200, rgba(128, 128, 128, 0.35));
+}
+
+.seek-bar::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+}
+
+.seek-bar::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ion-color-primary);
 }
 
 .time-label {
@@ -174,7 +218,21 @@ function onSeekChange(event: CustomEvent) {
 .controls-row {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.track-trigger {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .mini-thumb {

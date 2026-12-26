@@ -44,7 +44,8 @@
 
       <ion-list v-else-if="filteredSongs.length > 0">
         <SongItem v-for="song in filteredSongs" :key="song.id" :song="song"
-          :is-active="player.currentSong?.id === song.id" :is-playing="player.isPlaying" @select="handleSelect" />
+          :is-active="player.currentSong?.id === song.id" :is-playing="player.isPlaying"
+          :can-manage="canManageSong(song)" @select="handleSelect" @manage="openSongActions" />
       </ion-list>
 
       <ion-item v-else lines="none">
@@ -52,6 +53,9 @@
           Koi song match nahi hua.
         </ion-label>
       </ion-item>
+
+      <EditSongModal :is-open="editingSong !== null" :song="editingSong" @close="editingSong = null"
+        @saved="handleSongSaved" />
     </ion-content>
   </ion-page>
 </template>
@@ -74,13 +78,18 @@ import {
   IonRefresher,
   IonRefresherContent,
   IonText,
+  actionSheetController,
+  alertController,
+  toastController,
   onIonViewWillEnter,
 } from '@ionic/vue'
+import { createOutline, trashOutline, closeOutline } from 'ionicons/icons'
 import { useAuthStore } from '../stores/auth'
 import { usePlayerStore } from '../stores/player'
-import { fetchSongs } from '../services/songs'
+import { deleteSong, fetchSongs } from '../services/songs'
 import type { Song } from '../types/song'
 import SongItem from '../components/SongItem.vue'
+import EditSongModal from '../components/EditSongModal.vue'
 
 const authStore = useAuthStore()
 const player = usePlayerStore()
@@ -89,6 +98,7 @@ const songs = ref<Song[]>([])
 const searchQuery = ref('')
 const isLoading = ref(false)
 const loadError = ref('')
+const editingSong = ref<Song | null>(null)
 
 const filteredSongs = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -101,6 +111,23 @@ const filteredSongs = computed(() => {
       song.album.toLowerCase().includes(q)
   )
 })
+
+function canManageSong(song: Song): boolean {
+  return Boolean(
+    authStore.isAuthenticated &&
+    authStore.user?.uid &&
+    song.ownerId === authStore.user.uid
+  )
+}
+
+async function showToast(message: string, color: 'success' | 'danger') {
+  const toast = await toastController.create({
+    message,
+    duration: 2400,
+    color,
+  })
+  await toast.present()
+}
 
 async function loadSongs(silent = false) {
   if (!silent) {
@@ -126,6 +153,76 @@ async function handleRefresh(event: CustomEvent) {
 
 function handleSelect(song: Song) {
   player.playSong(song, filteredSongs.value)
+}
+
+async function openSongActions(song: Song) {
+  const sheet = await actionSheetController.create({
+    header: song.title,
+    buttons: [
+      {
+        text: 'Edit details',
+        icon: createOutline,
+        handler: () => {
+          editingSong.value = song
+        },
+      },
+      {
+        text: 'Delete song',
+        role: 'destructive',
+        icon: trashOutline,
+        handler: () => {
+          void confirmDelete(song)
+        },
+      },
+      {
+        text: 'Cancel',
+        role: 'cancel',
+        icon: closeOutline,
+      },
+    ],
+  })
+  await sheet.present()
+}
+
+async function confirmDelete(song: Song) {
+  const alert = await alertController.create({
+    header: 'Delete song?',
+    message: `"${song.title}" Musify library se hat jayega.`,
+    buttons: [
+      { text: 'Cancel', role: 'cancel' },
+      {
+        text: 'Delete',
+        role: 'destructive',
+        handler: () => {
+          void performDelete(song)
+        },
+      },
+    ],
+  })
+  await alert.present()
+}
+
+async function performDelete(song: Song) {
+  try {
+    await deleteSong(song.id)
+    songs.value = songs.value.filter((item) => item.id !== song.id)
+    await player.removeSongFromQueue(song.id)
+    await showToast(`"${song.title}" deleted.`, 'success')
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : 'Song delete nahi ho paya.'
+    await showToast(msg, 'danger')
+  }
+}
+
+async function handleSongSaved(updated: Song) {
+  const idx = songs.value.findIndex((item) => item.id === updated.id)
+  if (idx !== -1) {
+    songs.value[idx] = updated
+  }
+  player.updateSongInQueue(updated)
+  editingSong.value = null
+  await showToast(`"${updated.title}" updated.`, 'success')
 }
 
 onIonViewWillEnter(() => {

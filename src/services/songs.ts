@@ -1,11 +1,15 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
+  deleteField,
+  doc,
   getDocs,
   orderBy,
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { uploadToCloudinary } from "./cloudinary";
@@ -176,4 +180,58 @@ export async function uploadSong(
 
   const docRef = await addDoc(collection(db, "songs"), payload);
   return docRef.id;
+}
+
+export interface UpdateSongInput {
+  title: string;
+  artist: string;
+  album: string;
+  year: string;
+  trackNumber?: number;
+}
+
+export async function updateSong(
+  songId: string,
+  input: UpdateSongInput,
+): Promise<void> {
+  const title = input.title.trim();
+  const artist = input.artist.trim() || "Unknown Artist";
+  const album = input.album.trim();
+  const year = input.year.trim().slice(0, 10);
+
+  if (!title || title.length > 150) {
+    throw new Error("Title 1 se 150 characters ke beech hona chahiye.");
+  }
+  if (artist.length > 150) {
+    throw new Error("Artist name max 150 characters ho sakta hai.");
+  }
+  if (album.length > 150) {
+    throw new Error("Album name max 150 characters ho sakta hai.");
+  }
+
+  const updates: Record<string, unknown> = {
+    title,
+    artist,
+    album,
+    year: year ? year : deleteField(),
+  };
+
+  if (input.trackNumber !== undefined) {
+    if (
+      !Number.isInteger(input.trackNumber) ||
+      input.trackNumber < 0 ||
+      input.trackNumber > 9999
+    ) {
+      throw new Error("Track number 0 se 9999 ke beech integer hona chahiye.");
+    }
+    updates.trackNumber = input.trackNumber;
+  } else {
+    updates.trackNumber = deleteField();
+  }
+
+  await updateDoc(doc(db, "songs", songId), updates);
+}
+
+export async function deleteSong(songId: string): Promise<void> {
+  await deleteDoc(doc(db, "songs", songId));
 }
