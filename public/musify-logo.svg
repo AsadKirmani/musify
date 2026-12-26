@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="musifyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#121212" />
+  <rect x="142" y="208" width="28" height="96" rx="14" fill="url(#musifyGrad)" />
+  <rect x="192" y="168" width="28" height="176" rx="14" fill="url(#musifyGrad)" />
+  <rect x="242" y="138" width="28" height="236" rx="14" fill="url(#musifyGrad)" />
+  <rect x="292" y="178" width="28" height="156" rx="14" fill="url(#musifyGrad)" />
+  <rect x="342" y="200" width="28" height="112" rx="14" fill="url(#musifyGrad)" />
+</svg>
