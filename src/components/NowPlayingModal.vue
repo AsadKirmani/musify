@@ -10,56 +10,39 @@
       :style="{
         '--np-top': coverPalette.bgTop,
         '--np-mid': coverPalette.bgMid,
-        '--np-accent': coverPalette.cardBg,
       }"
     >
-      <!-- Dynamic Full-Bleed Background Layers -->
+      <!-- Full-bleed cover artwork background -->
       <div
         v-if="coverBgStyle"
         class="np-cover-bg"
         :style="coverBgStyle"
         aria-hidden="true"
       />
-      <div class="np-palette-bg" aria-hidden="true" />
+      <div v-else class="np-fallback-bg" aria-hidden="true" />
+
+      <!-- Progressive soft blur behind lower lyrics + player dock -->
+      <div class="np-lower-blur" aria-hidden="true" />
       <div class="np-scrim" aria-hidden="true" />
 
       <!-- Minimal Floating Top Bar -->
       <header class="np-topbar">
         <button
           type="button"
-          class="icon-btn icon-btn--tinted"
+          class="np-glass-btn"
           aria-label="Close player"
           @click="emit('close')"
         >
           <ion-icon :icon="chevronDown" />
         </button>
 
-        <div class="mode-capsule" role="tablist" aria-label="Player view">
-          <button
-            type="button"
-            class="mode-btn"
-            :class="{ active: !showLyrics }"
-            role="tab"
-            :aria-selected="!showLyrics"
-            @click="showLyrics = false"
-          >
-            Track
-          </button>
-          <button
-            type="button"
-            class="mode-btn"
-            :class="{ active: showLyrics }"
-            role="tab"
-            :aria-selected="showLyrics"
-            @click="showLyrics = true"
-          >
-            Lyrics
-          </button>
+        <div class="np-context-label">
+          {{ player.currentSong.album || "" }}
         </div>
 
         <button
           type="button"
-          class="icon-btn icon-btn--tinted"
+          class="np-glass-btn"
           aria-label="More options"
           @click="openMoreMenu"
         >
@@ -67,50 +50,59 @@
         </button>
       </header>
 
-      <!-- Responsive Minimal Stage -->
-      <main class="np-stage" :class="{ 'lyrics-open': showLyrics }">
-        <section class="artwork-col" :class="{ 'mobile-hide': showLyrics }">
-          <div class="art-frame">
+      <!-- Responsive Unified Stage -->
+      <main class="np-stage">
+        <!-- Desktop uncropped artwork card (hidden on mobile because cover is full-bleed background) -->
+        <section class="desktop-art-col" aria-hidden="true">
+          <div class="desktop-art-frame">
             <img
               v-if="player.currentSong.coverUrl && !hasCoverError"
               :src="player.currentSong.coverUrl"
               :alt="player.currentSong.title"
               @error="hasCoverError = true"
             />
-            <div v-else class="art-fallback" aria-hidden="true">
+            <div v-else class="desktop-art-fallback">
               <ion-icon :icon="musicalNotes" />
             </div>
           </div>
-
-          <div class="meta-line desktop-only-flex">
-            <span v-if="player.currentSong.album">{{ player.currentSong.album }}</span>
-            <span v-if="player.currentSong.album && player.currentSong.year">•</span>
-            <span v-if="player.currentSong.year">{{ player.currentSong.year }}</span>
-            <span v-if="player.currentSong.year || player.currentSong.album">•</span>
-            <span>{{ formatTime(sliderMax || player.currentSong.durationSeconds) }}</span>
-          </div>
         </section>
 
-        <!-- Liquid Glass Control / Lyrics Panel -->
-        <section class="glass-panel" :class="{ 'is-lyrics': showLyrics }">
-          <div class="panel-sheen" aria-hidden="true" />
+        <!-- Main Column: Open Cover Showcase + 1/3 Lyrics + Compact Glass Player -->
+        <section class="np-main-col">
+          <!-- Flexible spacer lets the cover background breathe on mobile -->
+          <div class="cover-spacer" aria-hidden="true" />
 
-          <template v-if="!showLyrics">
-            <div class="track-header">
+          <!-- ~1/3 Screen Pure Lyrics Area -->
+          <div class="lyrics-zone">
+            <LyricsView
+              :song-id="player.currentSong.id"
+              :lyrics="currentSavedLyrics"
+              :preview-lyrics="previewLyrics"
+              :current-time="displayTime"
+              :is-loading="isLoadingLyrics"
+              :is-fetching-online="isFetchingOnline"
+              :error-message="lyricsError"
+              :info-message="lyricsInfo"
+              :can-edit="canEditLyrics"
+              :offset-ms="localOffsetMs"
+              @seek="player.seek"
+            />
+          </div>
+
+          <!-- Ultra-Compact Floating Liquid Glass Player Capsule -->
+          <div class="compact-dock">
+            <div class="dock-sheen" aria-hidden="true" />
+
+            <div class="track-row">
               <div class="track-text">
                 <h2 class="track-title">{{ player.currentSong.title }}</h2>
-                <p class="track-artist">
-                  {{ player.currentSong.artist }}
-                  <span v-if="player.currentSong.album" class="mobile-album">
-                    • {{ player.currentSong.album }}
-                  </span>
-                </p>
+                <p class="track-artist">{{ player.currentSong.artist }}</p>
               </div>
 
               <button
                 type="button"
-                class="icon-btn icon-btn--tinted"
-                :class="{ 'icon-btn--danger': isCurrentLiked }"
+                class="np-dock-icon"
+                :class="{ 'is-liked': isCurrentLiked }"
                 :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'"
                 @click="handleToggleCurrentLike"
               >
@@ -125,7 +117,7 @@
             <div class="seek-block" @touchstart.stop @pointerdown.stop>
               <input
                 type="range"
-                class="lg-range np-range"
+                class="np-range"
                 aria-label="Seek audio position"
                 :min="0"
                 :max="sliderMax > 0 ? sliderMax : 1"
@@ -149,8 +141,8 @@
             <div class="transport-row">
               <button
                 type="button"
-                class="icon-btn"
-                :class="{ 'icon-btn--active': player.isShuffle }"
+                class="np-dock-icon"
+                :class="{ 'is-active': player.isShuffle }"
                 aria-label="Toggle shuffle"
                 @click="player.toggleShuffle()"
               >
@@ -159,7 +151,7 @@
 
               <button
                 type="button"
-                class="icon-btn skip-btn"
+                class="np-dock-icon skip-btn"
                 aria-label="Previous song"
                 @click="player.prev()"
               >
@@ -177,7 +169,7 @@
 
               <button
                 type="button"
-                class="icon-btn skip-btn"
+                class="np-dock-icon skip-btn"
                 aria-label="Next song"
                 @click="player.next()"
               >
@@ -186,8 +178,8 @@
 
               <button
                 type="button"
-                class="icon-btn repeat-btn"
-                :class="{ 'icon-btn--active': player.repeatMode !== 'off' }"
+                class="np-dock-icon repeat-btn"
+                :class="{ 'is-active': player.repeatMode !== 'off' }"
                 :aria-label="`Repeat mode: ${player.repeatMode}`"
                 @click="player.cycleRepeat()"
               >
@@ -196,59 +188,11 @@
               </button>
             </div>
 
-            <div class="utility-row">
+            <!-- Desktop-only inline volume slider -->
+            <div class="desktop-volume">
               <button
                 type="button"
-                class="util-pill"
-                :class="{ active: player.playbackRate !== 1 }"
-                @click="openSpeedPicker"
-              >
-                <ion-icon :icon="speedometerOutline" />
-                <span>{{ player.playbackRate }}x</span>
-              </button>
-
-              <button
-                type="button"
-                class="util-pill"
-                :class="{ active: player.sleepTimerMode !== 'off' }"
-                @click="openSleepTimerPicker"
-              >
-                <ion-icon :icon="moonOutline" />
-                <span>{{ sleepTimerLabel }}</span>
-              </button>
-
-              <button
-                type="button"
-                class="util-pill"
-                @click="isQueueOpen = true"
-              >
-                <ion-icon :icon="listOutline" />
-                <span>Queue</span>
-              </button>
-
-              <button
-                type="button"
-                class="util-pill"
-                @click="openAddToPlaylist"
-              >
-                <ion-icon :icon="addCircleOutline" />
-                <span>Save</span>
-              </button>
-
-              <button
-                type="button"
-                class="util-pill"
-                @click="handleShareSong"
-              >
-                <ion-icon :icon="shareSocialOutline" />
-                <span>Share</span>
-              </button>
-            </div>
-
-            <div class="desktop-volume desktop-only-flex">
-              <button
-                type="button"
-                class="icon-btn"
+                class="np-dock-icon"
                 :aria-label="player.isMuted || player.volume === 0 ? 'Unmute' : 'Mute'"
                 @click="player.toggleMute()"
               >
@@ -256,7 +200,7 @@
               </button>
               <input
                 type="range"
-                class="lg-range np-range"
+                class="np-range"
                 aria-label="Volume"
                 :min="0"
                 :max="1"
@@ -266,98 +210,7 @@
                 @input="onVolumeInput"
               />
             </div>
-          </template>
-
-          <template v-else>
-            <div class="lyrics-head">
-              <div class="track-text">
-                <h2 class="lyrics-title">{{ player.currentSong.title }}</h2>
-                <p class="lyrics-artist">{{ player.currentSong.artist }}</p>
-              </div>
-
-              <button
-                type="button"
-                class="icon-btn icon-btn--tinted"
-                :class="{ 'icon-btn--danger': isCurrentLiked }"
-                :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'"
-                @click="handleToggleCurrentLike"
-              >
-                <ion-icon :icon="isCurrentLiked ? heart : heartOutline" />
-              </button>
-            </div>
-
-            <div class="lyrics-body">
-              <LyricsView
-                :song-id="player.currentSong.id"
-                :lyrics="currentSavedLyrics"
-                :preview-lyrics="previewLyrics"
-                :current-time="displayTime"
-                :is-loading="isLoadingLyrics"
-                :is-fetching-online="isFetchingOnline"
-                :is-saving="isSavingLyrics"
-                :error-message="lyricsError"
-                :info-message="lyricsInfo"
-                :can-edit="canEditLyrics"
-                :offset-ms="localOffsetMs"
-                @seek="player.seek"
-                @fetch-online="handleFetchOnlineLyrics"
-                @open-editor="isLyricsEditorOpen = true"
-                @adjust-offset="handleAdjustOffset"
-                @save-preview="handleSavePreview"
-                @discard-preview="discardPreview"
-              />
-            </div>
-
-            <div class="lyrics-footer">
-              <input
-                type="range"
-                class="lg-range np-range"
-                aria-label="Seek audio position"
-                :min="0"
-                :max="sliderMax > 0 ? sliderMax : 1"
-                :step="0.1"
-                :value="displayTime"
-                :disabled="sliderMax <= 0"
-                :style="{ '--pct': `${displayPercent}%` }"
-                @input="onSeekInput"
-                @change="onSeekCommit"
-                @pointerup="commitIfSeeking"
-                @touchend="commitIfSeeking"
-                @pointercancel="cancelSeeking"
-                @blur="cancelSeeking"
-              />
-              <div class="time-row">
-                <span>{{ formatTime(displayTime) }}</span>
-                <span>{{ formatTime(sliderMax) }}</span>
-              </div>
-              <div class="lyrics-transport">
-                <button
-                  type="button"
-                  class="icon-btn skip-btn"
-                  aria-label="Previous song"
-                  @click="player.prev()"
-                >
-                  <ion-icon :icon="playSkipBack" />
-                </button>
-                <button
-                  type="button"
-                  class="main-play-btn main-play-btn--sm"
-                  aria-label="Play or pause"
-                  @click="player.togglePlay()"
-                >
-                  <ion-icon :icon="player.isPlaying ? pause : play" />
-                </button>
-                <button
-                  type="button"
-                  class="icon-btn skip-btn"
-                  aria-label="Next song"
-                  @click="player.next()"
-                >
-                  <ion-icon :icon="playSkipForward" />
-                </button>
-              </div>
-            </div>
-          </template>
+          </div>
         </section>
       </main>
     </div>
@@ -410,6 +263,11 @@ import {
   addCircleOutline,
   shareSocialOutline,
   speedometerOutline,
+  cloudDownloadOutline,
+  createOutline,
+  checkmarkOutline,
+  closeOutline,
+  timerOutline,
   volumeHigh,
   volumeMedium,
   volumeLow,
@@ -424,7 +282,7 @@ import {
   fetchSongLyrics,
   saveSongLyrics,
 } from "../services/lyrics";
-import { clampOffsetMs, parseLrc } from "../utils/lrc";
+import { clampOffsetMs, formatOffsetSeconds, parseLrc } from "../utils/lrc";
 import { formatTime } from "../utils/format";
 import {
   DEFAULT_COVER_PALETTE,
@@ -438,7 +296,6 @@ import AddToPlaylistModal from "./AddToPlaylistModal.vue";
 
 const props = defineProps<{
   isOpen: boolean;
-  initialView?: "artwork" | "lyrics";
 }>();
 
 const emit = defineEmits<{
@@ -457,14 +314,7 @@ const isQueueOpen = ref(false);
 const isAddToPlaylistOpen = ref(false);
 const coverPalette = ref<CoverPalette>(DEFAULT_COVER_PALETTE);
 
-const coverBgStyle = computed(() => {
-  const url = player.currentSong?.coverUrl;
-  if (!url || hasCoverError.value) return null;
-  return { backgroundImage: `url(${JSON.stringify(url)})` };
-});
-
 // Lyrics state
-const showLyrics = ref(false);
 const isLyricsEditorOpen = ref(false);
 const lyricsCache = ref<Record<string, SongLyrics | null>>({});
 const previewLyrics = ref<FetchedLyricsResult | null>(null);
@@ -475,6 +325,12 @@ const lyricsError = ref("");
 const lyricsInfo = ref("");
 const localOffsetMs = ref(0);
 let offsetSaveTimer: number | null = null;
+
+const coverBgStyle = computed(() => {
+  const url = player.currentSong?.coverUrl;
+  if (!url || hasCoverError.value) return null;
+  return { backgroundImage: `url(${JSON.stringify(url)})` };
+});
 
 const sliderMax = computed(() =>
   player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0,
@@ -505,7 +361,7 @@ const sleepTimerLabel = computed(() => {
   if (player.sleepTimerMode === "end-of-track") {
     return "End";
   }
-  return "Sleep";
+  return "";
 });
 
 const isCurrentLiked = computed(() =>
@@ -528,6 +384,11 @@ const currentSavedLyrics = computed<SongLyrics | null>(() => {
   return lyricsCache.value[id] ?? null;
 });
 
+const hasSyncedLyrics = computed(() => {
+  const synced = (previewLyrics.value ?? currentSavedLyrics.value)?.syncedLyrics;
+  return Boolean(synced && parseLrc(synced).lines.length > 0);
+});
+
 const editorInitialText = computed<string | undefined>(() => {
   if (previewLyrics.value) {
     return (
@@ -536,6 +397,12 @@ const editorInitialText = computed<string | undefined>(() => {
   }
   return undefined;
 });
+
+function runAfterSheet(action: () => void | Promise<void>) {
+  window.setTimeout(() => {
+    void action();
+  }, 90);
+}
 
 function clearOffsetSaveTimer() {
   if (offsetSaveTimer !== null) {
@@ -554,7 +421,10 @@ function resetTransientLyricsState() {
   localOffsetMs.value = saved?.offsetMs ?? 0;
 }
 
-async function showToast(message: string, color: "success" | "danger") {
+async function showToast(
+  message: string,
+  color: "success" | "danger" | "medium",
+) {
   const toast = await toastController.create({
     message,
     duration: 2400,
@@ -591,7 +461,7 @@ async function ensureLyricsLoaded(songId: string) {
 
 async function handleFetchOnlineLyrics() {
   const song = player.currentSong;
-  if (!song) return;
+  if (!song || isFetchingOnline.value) return;
 
   const targetSongId = song.id;
   isFetchingOnline.value = true;
@@ -603,13 +473,16 @@ async function handleFetchOnlineLyrics() {
     if (player.currentSong?.id !== targetSongId) return;
 
     if (!fetched) {
-      lyricsInfo.value =
-        "No matching lyrics found online. You can add or upload .lrc lyrics manually.";
+      lyricsInfo.value = canEditLyrics.value
+        ? "No match online. Open ••• to add .lrc lyrics manually."
+        : "No matching lyrics found online.";
+      await showToast("No matching lyrics found online.", "medium");
       return;
     }
 
     if (fetched.isInstrumental) {
       lyricsInfo.value = "This track is listed as instrumental.";
+      await showToast("Track is listed as instrumental.", "medium");
       return;
     }
 
@@ -618,10 +491,19 @@ async function handleFetchOnlineLyrics() {
       ? parseLrc(fetched.syncedLyrics).offsetMs
       : 0;
     localOffsetMs.value = embeddedOffset;
+
+    await showToast(
+      canEditLyrics.value
+        ? "Lyrics loaded. Open ••• to save them."
+        : "Previewing lyrics from LRCLIB.",
+      "success",
+    );
   } catch (err) {
     if (player.currentSong?.id !== targetSongId) return;
-    lyricsError.value =
+    const msg =
       err instanceof Error ? err.message : "Failed to fetch lyrics online.";
+    lyricsError.value = msg;
+    await showToast(msg, "danger");
   } finally {
     if (player.currentSong?.id === targetSongId) {
       isFetchingOnline.value = false;
@@ -632,7 +514,7 @@ async function handleFetchOnlineLyrics() {
 async function handleSavePreview() {
   const song = player.currentSong;
   const preview = previewLyrics.value;
-  if (!song || !preview || !canEditLyrics.value) return;
+  if (!song || !preview || !canEditLyrics.value || isSavingLyrics.value) return;
 
   isSavingLyrics.value = true;
   lyricsError.value = "";
@@ -651,8 +533,9 @@ async function handleSavePreview() {
     lyricsInfo.value = "";
     await showToast("Lyrics saved to library.", "success");
   } catch (err) {
-    lyricsError.value =
-      err instanceof Error ? err.message : "Failed to save lyrics.";
+    const msg = err instanceof Error ? err.message : "Failed to save lyrics.";
+    lyricsError.value = msg;
+    await showToast(msg, "danger");
   } finally {
     isSavingLyrics.value = false;
   }
@@ -665,8 +548,8 @@ function discardPreview() {
   localOffsetMs.value = currentSavedLyrics.value?.offsetMs ?? 0;
 }
 
-function handleAdjustOffset(deltaMs: number) {
-  const nextOffset = clampOffsetMs(localOffsetMs.value + deltaMs);
+function applyOffset(nextOffsetRaw: number) {
+  const nextOffset = clampOffsetMs(nextOffsetRaw);
   localOffsetMs.value = nextOffset;
 
   const song = player.currentSong;
@@ -690,7 +573,7 @@ function handleAdjustOffset(deltaMs: number) {
     } catch {
       // Keep local offset active even if background save fails
     }
-  }, 700);
+  }, 500);
 }
 
 async function handleLyricsSaved(saved: SongLyrics) {
@@ -728,7 +611,7 @@ async function handleToggleCurrentLike() {
     const nowLiked = await libraryStore.toggleLike(song.id);
     await showToast(
       nowLiked ? "Added to Liked Songs." : "Removed from Liked Songs.",
-      "success",
+      "medium",
     );
   } catch (err) {
     await showToast(
@@ -782,36 +665,89 @@ async function handleShareSong() {
 }
 
 async function openMoreMenu() {
-  const buttons: ActionSheetButton[] = [
+  const buttons: ActionSheetButton[] = [];
+
+  if (previewLyrics.value && canEditLyrics.value) {
+    buttons.push(
+      {
+        text: isSavingLyrics.value ? "Saving lyrics..." : "Save fetched lyrics",
+        icon: checkmarkOutline,
+        handler: () => {
+          void handleSavePreview();
+        },
+      },
+      {
+        text: "Discard lyrics preview",
+        icon: closeOutline,
+        role: "destructive",
+        handler: () => {
+          discardPreview();
+        },
+      },
+    );
+  }
+
+  buttons.push({
+    text: "Fetch lyrics online",
+    icon: cloudDownloadOutline,
+    handler: () => {
+      void handleFetchOnlineLyrics();
+    },
+  });
+
+  if (canEditLyrics.value) {
+    buttons.push({
+      text: currentSavedLyrics.value ? "Edit / Upload .lrc lyrics" : "Add / Upload .lrc lyrics",
+      icon: createOutline,
+      handler: () => {
+        runAfterSheet(() => {
+          isLyricsEditorOpen.value = true;
+        });
+      },
+    });
+  }
+
+  if (hasSyncedLyrics.value) {
+    buttons.push({
+      text: `Lyrics sync offset (${formatOffsetSeconds(localOffsetMs.value)})`,
+      icon: timerOutline,
+      handler: () => {
+        runAfterSheet(openOffsetPicker);
+      },
+    });
+  }
+
+  buttons.push(
     {
       text: `Playback speed (${player.playbackRate}x)`,
       icon: speedometerOutline,
       handler: () => {
-        void openSpeedPicker();
+        runAfterSheet(openSpeedPicker);
       },
     },
     {
-      text:
-        player.sleepTimerMode !== "off"
-          ? `Sleep timer (${sleepTimerLabel.value})`
-          : "Sleep timer",
+      text: sleepTimerLabel.value
+        ? `Sleep timer (${sleepTimerLabel.value})`
+        : "Sleep timer",
       icon: moonOutline,
       handler: () => {
-        void openSleepTimerPicker();
+        runAfterSheet(openSleepTimerPicker);
       },
     },
     {
       text: "Open queue",
       icon: listOutline,
       handler: () => {
-        isQueueOpen.value = true;
+        runAfterSheet(() => {
+          isQueueOpen.value = true;
+        });
       },
     },
     {
       text: "Add to playlist",
       icon: addCircleOutline,
       handler: () => {
-        void openAddToPlaylist();
+        runAfterSheet(openAddToPlaylist);
       },
     },
     {
@@ -825,10 +761,42 @@ async function openMoreMenu() {
       text: "Cancel",
       role: "cancel",
     },
-  ];
+  );
 
   const sheet = await actionSheetController.create({
     header: player.currentSong?.title ?? "Options",
+    buttons,
+  });
+  await sheet.present();
+}
+
+async function openOffsetPicker() {
+  const buttons: ActionSheetButton[] = [
+    {
+      text: "Show earlier (+0.5s)",
+      handler: () => applyOffset(localOffsetMs.value + 500),
+    },
+    {
+      text: "Show later (-0.5s)",
+      handler: () => applyOffset(localOffsetMs.value - 500),
+    },
+    {
+      text: "Show much earlier (+1.0s)",
+      handler: () => applyOffset(localOffsetMs.value + 1000),
+    },
+    {
+      text: "Show much later (-1.0s)",
+      handler: () => applyOffset(localOffsetMs.value - 1000),
+    },
+    {
+      text: "Reset offset (0.0s)",
+      handler: () => applyOffset(0),
+    },
+    { text: "Cancel", role: "cancel" },
+  ];
+
+  const sheet = await actionSheetController.create({
+    header: `Lyrics Sync (${formatOffsetSeconds(localOffsetMs.value)})`,
     buttons,
   });
   await sheet.present();
@@ -934,42 +902,26 @@ watch(
 );
 
 watch(
-  () => [props.isOpen, props.initialView] as const,
-  ([open, initialView]) => {
-    if (!open) return;
-    showLyrics.value = initialView === "lyrics";
-    const id = player.currentSong?.id;
-    if (showLyrics.value && id) {
-      void ensureLyricsLoaded(id);
+  () => [props.isOpen, player.currentSong?.id] as const,
+  ([open, id], prev) => {
+    const prevId = prev?.[1];
+    if (id !== prevId) {
+      isSeeking.value = false;
+      seekPreview.value = 0;
+      resetTransientLyricsState();
     }
-  },
-);
-
-watch(
-  () => player.currentSong?.id,
-  (id) => {
-    isSeeking.value = false;
-    seekPreview.value = 0;
-    resetTransientLyricsState();
     if (!id) {
       isQueueOpen.value = false;
       isLyricsEditorOpen.value = false;
       isAddToPlaylistOpen.value = false;
-      showLyrics.value = false;
       return;
     }
-    if (props.isOpen && showLyrics.value) {
+    if (open) {
       void ensureLyricsLoaded(id);
     }
   },
+  { immediate: true },
 );
-
-watch(showLyrics, (visible) => {
-  const id = player.currentSong?.id;
-  if (props.isOpen && visible && id) {
-    void ensureLyricsLoaded(id);
-  }
-});
 
 onBeforeUnmount(() => {
   clearOffsetSaveTimer();
@@ -977,213 +929,223 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Smoked Liquid Glass palette inside photo-backed Now Playing */
 .np-root {
   position: relative;
-  height: 100%;
   width: 100%;
+  height: 100%;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--musify-bg);
-  color: var(--musify-text);
+  background: #0b0b0d;
+  color: #f5f5f7;
   overflow: hidden;
   isolation: isolate;
 }
 
-/* Layer 1: Full-bleed blurred album artwork */
+/* Layer 1: Full-bleed crisp cover artwork background */
 .np-cover-bg {
   position: absolute;
-  inset: -60px;
+  inset: 0;
   background-size: cover;
-  background-position: center;
-  filter: blur(72px) saturate(1.75);
-  transform: scale(1.22);
-  opacity: var(--lg-dyn-blur-opacity);
+  background-position: center 18%;
+  transform: scale(1.02);
   pointer-events: none;
   z-index: 0;
-  transition: opacity 0.5s ease;
 }
 
-/* Layer 2: Harmonic cover-palette gradient */
-.np-palette-bg {
+.np-fallback-bg {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 90% 65% at 22% 18%, var(--np-accent, transparent) 0%, transparent 65%),
-    linear-gradient(180deg, var(--np-top, transparent) 0%, var(--np-mid, transparent) 100%);
-  opacity: var(--lg-dyn-tint-opacity);
+  background: linear-gradient(
+    180deg,
+    var(--np-top, #27272e) 0%,
+    var(--np-mid, #141418) 60%,
+    #0b0b0d 100%
+  );
   pointer-events: none;
   z-index: 0;
-  transition: background 0.6s ease;
 }
 
-/* Layer 3: Adaptive veil so Light & Dark modes both stay crisp */
+/* Layer 2: Progressive blur behind lower 2/3 (lyrics + dock) */
+.np-lower-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 24%,
+    rgba(0, 0, 0, 0.7) 52%,
+    #000 76%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 24%,
+    rgba(0, 0, 0, 0.7) 52%,
+    #000 76%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Layer 3: Adaptive dark gradient scrim so text stays sharp even on bright covers */
 .np-scrim {
   position: absolute;
   inset: 0;
-  background: var(--lg-dyn-scrim);
+  background: linear-gradient(
+    180deg,
+    rgba(8, 8, 12, 0.34) 0%,
+    rgba(8, 8, 12, 0.14) 24%,
+    rgba(8, 8, 12, 0.52) 52%,
+    rgba(8, 8, 12, 0.78) 78%,
+    rgba(8, 8, 12, 0.88) 100%
+  );
   pointer-events: none;
   z-index: 0;
 }
 
+/* Top bar */
 .np-topbar {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* Liquid Glass Segmented Capsule */
-.mode-capsule {
+.np-glass-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
   display: inline-flex;
   align-items: center;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--lg-panel-bg);
-  border: 1px solid var(--musify-border);
+  justify-content: center;
+  background: rgba(18, 18, 22, 0.36);
+  color: #ffffff;
   box-shadow:
-    inset 0 1px 0 var(--lg-rim-top),
-    inset 0 -0.5px 0 var(--lg-rim-bottom);
-  backdrop-filter: var(--lg-blur);
-  -webkit-backdrop-filter: var(--lg-blur);
-}
-
-.mode-btn {
-  height: 30px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--musify-text-muted);
-  font-size: 13px;
-  font-weight: 600;
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 12px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 
-.mode-btn.active {
-  background: var(--lg-pill);
-  color: var(--musify-text);
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 var(--lg-rim-top);
+.np-glass-btn ion-icon {
+  font-size: 19px;
+  pointer-events: none;
 }
 
+.np-glass-btn:active {
+  transform: scale(0.92);
+}
+
+.np-context-label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* Main Responsive Stage */
 .np-stage {
   position: relative;
   z-index: 1;
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 1060px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
+  padding: 0 14px calc(12px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 18px;
-  overflow-y: auto;
 }
 
-.np-stage.lyrics-open {
-  overflow: hidden;
-}
-
-.artwork-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  margin-top: auto;
-}
-
-.mobile-hide {
+.desktop-art-col {
   display: none;
 }
 
-.art-frame {
-  width: min(304px, 80vw);
-  aspect-ratio: 1 / 1;
-  border-radius: 22px;
-  overflow: hidden;
-  background: var(--musify-surface-hover);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.34);
-}
-
-.art-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.art-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--musify-text-muted);
-  font-size: 72px;
-}
-
-.meta-line {
-  gap: 6px;
-  align-items: center;
-  font-size: 12.5px;
-  color: var(--musify-text-muted);
-}
-
-/* Liquid Glass Control & Lyrics Panel (more transparent over dynamic backdrop) */
-.glass-panel {
-  position: relative;
+.np-main-col {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px 18px 16px;
-  border-radius: 28px;
-  background: var(--lg-panel-bg);
-  border: 1px solid var(--musify-border);
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cover-spacer {
+  flex: 1;
+  min-height: 36px;
+}
+
+/* Pure Lyrics (~1/3 of screen height) */
+.lyrics-zone {
+  height: clamp(128px, 31dvh, 260px);
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Ultra-Compact Floating Liquid Glass Player Capsule */
+.compact-dock {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px 12px;
+  border-radius: 26px;
+  background: rgba(22, 22, 28, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    var(--lg-shadow),
-    inset 0 1px 0.5px var(--lg-rim-top),
-    inset 0 -0.5px 0 var(--lg-rim-bottom);
-  backdrop-filter: blur(32px) saturate(195%);
-  -webkit-backdrop-filter: blur(32px) saturate(195%);
-  margin-top: auto;
+    0 18px 44px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.26),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
   overflow: hidden;
 }
 
-.panel-sheen {
+.dock-sheen {
   position: absolute;
   inset: 0;
-  background: var(--lg-sheen);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 44%,
+    rgba(255, 255, 255, 0) 100%
+  );
   pointer-events: none;
   z-index: 0;
 }
 
-.glass-panel > *:not(.panel-sheen) {
+.compact-dock > *:not(.dock-sheen) {
   position: relative;
   z-index: 1;
 }
 
-.glass-panel.is-lyrics {
-  flex: 1;
-  min-height: 0;
-  margin-top: 0;
-  padding: 16px;
-  gap: 10px;
-}
-
-.track-header,
-.lyrics-head {
+.track-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .track-text {
@@ -1193,33 +1155,38 @@ onBeforeUnmount(() => {
 
 .track-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 16.5px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.25;
-  color: var(--musify-text);
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .track-artist {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--musify-text-muted);
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .np-error {
   margin: 0;
-  font-size: 12.5px;
-  color: var(--musify-danger);
+  font-size: 12px;
+  color: #fda4af;
 }
 
 .seek-block {
   width: 100%;
 }
 
-/* Liquid Glass Droplet Slider */
-.lg-range {
+.np-range {
   width: 100%;
-  height: 20px;
+  height: 18px;
   margin: 0;
   appearance: none;
   -webkit-appearance: none;
@@ -1227,69 +1194,69 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.lg-range:disabled {
+.np-range:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
 .np-range::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--lg-fill) var(--pct, 0%),
-    var(--lg-track) var(--pct, 0%)
+    #f5f5f7 var(--pct, 0%),
+    rgba(255, 255, 255, 0.24) var(--pct, 0%)
   );
 }
 
 .np-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.94);
-  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  background: rgba(255, 255, 255, 0.96);
+  border: 0.5px solid rgba(0, 0, 0, 0.12);
   box-shadow:
-    0 2px 7px rgba(0, 0, 0, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.3),
     inset 0 1px 1px #ffffff;
-  margin-top: -5px;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+  margin-top: -4.75px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 
 .np-range:active::-webkit-slider-thumb {
-  transform: scale(1.38);
-  background: rgba(255, 255, 255, 0.34);
+  transform: scale(1.36);
+  background: rgba(255, 255, 255, 0.38);
   backdrop-filter: blur(8px);
 }
 
 .np-range::-moz-range-track {
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
-  background: var(--lg-track);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .np-range::-moz-range-progress {
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
-  background: var(--lg-fill);
+  background: #f5f5f7;
 }
 
 .np-range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+  border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.94);
-  border: 0.5px solid rgba(0, 0, 0, 0.14);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .time-row {
   display: flex;
   justify-content: space-between;
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--musify-text-muted);
+  margin-top: 1px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1300,29 +1267,70 @@ onBeforeUnmount(() => {
   padding: 0 6px;
 }
 
+.np-dock-icon {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.np-dock-icon ion-icon {
+  font-size: 19px;
+  pointer-events: none;
+}
+
+.np-dock-icon:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.np-dock-icon:active {
+  transform: scale(0.92);
+}
+
+.np-dock-icon.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.np-dock-icon.is-liked {
+  color: #ff607c;
+}
+
 .skip-btn ion-icon {
-  font-size: 24px;
-  color: var(--musify-text);
+  font-size: 23px;
+  color: #ffffff;
 }
 
 .main-play-btn {
-  width: 58px;
-  height: 58px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: none;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--musify-text);
-  color: var(--musify-contrast-ink);
+  background: #f5f5f7;
+  color: #0b0b0d;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .main-play-btn ion-icon {
-  font-size: 26px;
+  font-size: 23px;
 }
 
 .main-play-btn:hover {
@@ -1333,190 +1341,206 @@ onBeforeUnmount(() => {
   transform: scale(0.92);
 }
 
-.main-play-btn--sm {
-  width: 46px;
-  height: 46px;
-}
-
-.main-play-btn--sm ion-icon {
-  font-size: 21px;
-}
-
-.repeat-btn {
-  position: relative;
-}
-
 .repeat-one {
   position: absolute;
   top: 4px;
   right: 4px;
-  min-width: 13px;
-  height: 13px;
+  min-width: 12px;
+  height: 12px;
   border-radius: 999px;
-  background: var(--musify-text);
-  color: var(--musify-contrast-ink);
-  font-size: 8.5px;
-  font-weight: 700;
+  background: #f5f5f7;
+  color: #0b0b0d;
+  font-size: 8px;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 
-.utility-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-top: 2px;
-}
-
-.utility-row::-webkit-scrollbar {
+.desktop-volume {
   display: none;
 }
 
-.util-pill {
-  height: 31px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--musify-border);
-  background: var(--musify-surface-hover);
-  color: var(--musify-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-
-.util-pill ion-icon {
-  font-size: 14px;
-}
-
-.util-pill:hover {
-  color: var(--musify-text);
-}
-
-.util-pill.active {
-  color: var(--musify-text);
-  background: var(--musify-accent-soft);
-  border-color: var(--musify-border-strong);
-}
-
-/* Remove nested box background inside LyricsView */
-.lyrics-body {
-  --ion-color-step-50: transparent;
-  --ion-background-color: transparent;
-  --ion-border-color: var(--musify-border);
-  flex: 1;
-  min-height: 0;
-}
-
-.lyrics-head {
-  flex-shrink: 0;
-}
-
-.lyrics-title {
-  margin: 0;
-  font-size: 16.5px;
-  font-weight: 700;
-  color: var(--musify-text);
-}
-
-.lyrics-artist {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  color: var(--musify-text-muted);
-}
-
-.lyrics-footer {
-  flex-shrink: 0;
-  padding-top: 4px;
-}
-
-.lyrics-transport {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  margin-top: 4px;
-}
-
-.desktop-only-flex {
-  display: none;
-}
-
-/* Desktop Minimal Split Stage */
-@media (min-width: 960px) {
-  .mobile-album {
-    display: none;
-  }
-
-  .desktop-only-flex {
-    display: flex;
-  }
-
+/* Very short portrait screens (small phones with browser bars open) */
+@media (max-height: 620px) {
   .np-topbar {
-    padding: 18px 28px 8px;
+    padding-top: calc(6px + env(safe-area-inset-top));
+    padding-bottom: 2px;
   }
 
-  .np-stage {
-    padding: 16px 36px 36px;
-    display: grid;
-    grid-template-columns: minmax(300px, 410px) minmax(380px, 1fr);
-    align-items: center;
-    gap: 36px;
-    overflow: hidden;
+  .lyrics-zone {
+    height: clamp(92px, 26dvh, 170px);
   }
 
-  .artwork-col {
-    display: flex !important;
-    margin-top: 0;
-    justify-content: center;
-  }
-
-  .art-frame {
-    width: 100%;
-    max-width: 390px;
-    border-radius: 24px;
-  }
-
-  .glass-panel {
-    margin-top: 0;
-    padding: 32px;
-    border-radius: 30px;
-    gap: 22px;
-  }
-
-  .glass-panel.is-lyrics {
-    height: min(610px, calc(100vh - 140px));
-    padding: 24px 28px;
+  .compact-dock {
+    padding: 10px 12px 9px;
+    gap: 6px;
+    border-radius: 22px;
   }
 
   .track-title {
-    font-size: 26px;
-  }
-
-  .track-artist {
     font-size: 15px;
   }
 
-  .utility-row {
-    flex-wrap: wrap;
-    overflow-x: visible;
+  .track-artist {
+    font-size: 12px;
+  }
+
+  .main-play-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .main-play-btn ion-icon {
+    font-size: 20px;
+  }
+}
+
+/* Landscape mobile phones */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  .np-stage {
+    padding: 0 20px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .np-main-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+    align-items: center;
+    gap: 20px;
+  }
+
+  .cover-spacer {
+    display: none;
+  }
+
+  .lyrics-zone {
+    height: calc(100dvh - 76px);
+  }
+}
+
+/* Tablets (centered generous card) */
+@media (min-width: 640px) and (max-width: 959px) {
+  .np-main-col {
+    max-width: 540px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .compact-dock {
+    padding: 16px 20px 14px;
+    gap: 11px;
+  }
+
+  .main-play-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* Desktop (full-bleed blurred background + crisp uncropped cover left, pure lyrics + compact dock right) */
+@media (min-width: 960px) {
+  .np-cover-bg {
+    filter: blur(42px) saturate(1.55);
+    transform: scale(1.16);
+  }
+
+  .np-lower-blur {
+    display: none;
+  }
+
+  .np-scrim {
+    background: linear-gradient(
+      145deg,
+      rgba(10, 10, 14, 0.44) 0%,
+      rgba(10, 10, 14, 0.62) 100%
+    );
+  }
+
+  .np-topbar {
+    padding: 16px 28px 8px;
+  }
+
+  .np-stage {
+    display: grid;
+    grid-template-columns: minmax(280px, 400px) minmax(360px, 1fr);
+    align-items: center;
+    gap: 44px;
+    padding: 12px 36px 28px;
+  }
+
+  .desktop-art-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .desktop-art-frame {
+    width: 100%;
+    max-width: 390px;
+    aspect-ratio: 1 / 1;
+    border-radius: 26px;
+    overflow: hidden;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .desktop-art-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .desktop-art-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 84px;
+  }
+
+  .np-main-col {
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .cover-spacer {
+    display: none;
+  }
+
+  .lyrics-zone {
+    height: clamp(190px, 34dvh, 300px);
+  }
+
+  .compact-dock {
+    padding: 20px 24px 18px;
+    gap: 14px;
+    border-radius: 28px;
+  }
+
+  .track-title {
+    font-size: 22px;
+  }
+
+  .track-artist {
+    font-size: 14.5px;
+  }
+
+  .main-play-btn {
+    width: 54px;
+    height: 54px;
   }
 
   .desktop-volume {
+    display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    max-width: 220px;
     padding-top: 2px;
-    max-width: 240px;
   }
 }
 </style>
