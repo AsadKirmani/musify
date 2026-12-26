@@ -9,18 +9,20 @@
   --musify-text: #111113;
   --musify-text-muted: rgba(17, 17, 19, 0.56);
 
-  /* Monochrome Primary Accent (only liked hearts use subtle rose) */
+  /* Monochrome Primary Accent */
   --musify-accent: #111113;
   --musify-accent-soft: rgba(0, 0, 0, 0.07);
   --musify-contrast-ink: #ffffff;
   --musify-danger: #e11d48;
   --musify-danger-soft: rgba(225, 29, 72, 0.1);
+  --musify-success: #059669;
   --musify-radius: 14px;
 
   /* Liquid Glass Optical Tokens (Light) */
-  --lg-bg: rgba(255, 255, 255, 0.56);
+  --lg-bg: rgba(255, 255, 255, 0.58);
   --lg-card: rgba(255, 255, 255, 0.48);
   --lg-pill: rgba(255, 255, 255, 0.78);
+  --lg-overlay-bg: rgba(250, 250, 253, 0.68);
   --lg-rim-top: rgba(255, 255, 255, 0.92);
   --lg-rim-bottom: rgba(255, 255, 255, 0.35);
   --lg-sheen: linear-gradient(
@@ -29,20 +31,22 @@
     rgba(255, 255, 255, 0.12) 45%,
     rgba(255, 255, 255, 0.02) 100%
   );
-  --lg-shadow: 0 12px 36px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --lg-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.12),
+    0 2px 10px rgba(0, 0, 0, 0.05);
   --lg-blur: blur(28px) saturate(190%);
   --lg-track: rgba(0, 0, 0, 0.12);
   --lg-fill: #111113;
   --lg-wash-opacity: 0.16;
 
+  /* Dynamic cover backdrop tokens (MiniPlayer) */
   --lg-dyn-blur-opacity: 0.7;
   --lg-dyn-tint-opacity: 0.36;
   --lg-dyn-scrim: rgba(244, 244, 248, 0.56);
   --lg-dyn-dock-scrim: rgba(255, 255, 255, 0.58);
   --lg-panel-bg: rgba(255, 255, 255, 0.38);
 
-
-  /* Legacy aliases so untouched files keep working */
+  /* Aliases */
   --musify-grad: #111113;
   --musify-grad-bar: #111113;
   --musify-glass-bg: var(--lg-bg);
@@ -69,36 +73,39 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Minimal Neutral Canvas (Dark Mode) */
     --musify-bg: #0b0b0d;
     --musify-surface: rgba(24, 24, 28, 0.72);
     --musify-surface-elevated: rgba(28, 28, 32, 0.56);
     --musify-surface-hover: rgba(255, 255, 255, 0.065);
-    --musify-border: rgba(255, 255, 255, 0.1);
-    --musify-border-strong: rgba(255, 255, 255, 0.18);
+    --musify-border: rgba(255, 255, 255, 0.12);
+    --musify-border-strong: rgba(255, 255, 255, 0.2);
     --musify-text: #f5f5f7;
-    --musify-text-muted: rgba(245, 245, 247, 0.56);
+    --musify-text-muted: rgba(245, 245, 247, 0.6);
 
     --musify-accent: #f5f5f7;
     --musify-accent-soft: rgba(255, 255, 255, 0.11);
     --musify-contrast-ink: #0b0b0d;
-    --musify-danger: #ff4f6f;
-    --musify-danger-soft: rgba(255, 79, 111, 0.14);
+    --musify-danger: #ff607c;
+    --musify-danger-soft: rgba(255, 96, 124, 0.15);
+    --musify-success: #34d399;
 
     /* Liquid Glass Optical Tokens (Dark) */
-    --lg-bg: rgba(30, 30, 35, 0.52);
-    --lg-card: rgba(28, 28, 33, 0.44);
+    --lg-bg: rgba(30, 30, 36, 0.52);
+    --lg-card: rgba(28, 28, 34, 0.44);
     --lg-pill: rgba(255, 255, 255, 0.14);
-    --lg-rim-top: rgba(255, 255, 255, 0.24);
+    --lg-overlay-bg: rgba(26, 26, 32, 0.64);
+    --lg-rim-top: rgba(255, 255, 255, 0.26);
     --lg-rim-bottom: rgba(255, 255, 255, 0.06);
     --lg-sheen: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0.14) 0%,
       rgba(255, 255, 255, 0.03) 42%,
       rgba(255, 255, 255, 0) 100%
     );
-    --lg-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.3);
-    --lg-track: rgba(255, 255, 255, 0.16);
+    --lg-shadow:
+      0 20px 48px rgba(0, 0, 0, 0.52),
+      0 2px 10px rgba(0, 0, 0, 0.32);
+    --lg-track: rgba(255, 255, 255, 0.18);
     --lg-fill: #f5f5f7;
     --lg-wash-opacity: 0.28;
 
@@ -107,7 +114,6 @@
     --lg-dyn-scrim: rgba(10, 10, 14, 0.34);
     --lg-dyn-dock-scrim: rgba(18, 18, 22, 0.46);
     --lg-panel-bg: rgba(26, 26, 32, 0.34);
-
 
     --musify-grad: #f5f5f7;
     --musify-grad-bar: #f5f5f7;
@@ -124,7 +130,7 @@
     --ion-color-primary-contrast: #0b0b0d;
     --ion-color-primary-shade: #e2e2e6;
     --ion-color-primary-tint: #ffffff;
-    --ion-color-medium: #8e8e96;
+    --ion-color-medium: #9c9ca6;
   }
 }
 
@@ -217,7 +223,7 @@ ion-header.glass-header ion-toolbar {
   box-shadow:
     inset 0 1px 0 var(--lg-rim-top),
     inset 0 -0.5px 0 var(--lg-rim-bottom),
-    0 2px 8px rgba(0, 0, 0, 0.06);
+    0 2px 8px rgba(0, 0, 0, 0.08);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
 }
@@ -237,12 +243,228 @@ ion-header.glass-header ion-toolbar {
   color: var(--musify-danger);
 }
 
-/* Edge-to-edge Now Playing modal across mobile and desktop */
+/* =========================================================
+   Global Ionic Liquid Glass Overrides
+   ========================================================= */
+
+/* Edge-to-edge Now Playing modal across all viewports */
 ion-modal.now-playing-fullscreen-modal {
   --width: 100%;
   --height: 100%;
   --max-width: 100%;
   --max-height: 100%;
   --border-radius: 0;
-  --background: var(--musify-bg);
+  --background: #0b0b0d;
+}
+
+/* All other modals (Queue, AddToPlaylist, EditSong, PlaylistForm, LyricsEditor) */
+ion-modal:not(.now-playing-fullscreen-modal) {
+  --background: transparent;
+  --border-radius: 26px;
+  --box-shadow: none;
+  --backdrop-opacity: 0.36;
+}
+
+ion-modal:not(.now-playing-fullscreen-modal)::part(content) {
+  background: var(--lg-overlay-bg);
+  border: 1px solid var(--musify-border);
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1px 0.5px var(--lg-rim-top),
+    inset 0 -0.5px 0 var(--lg-rim-bottom);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  overflow: hidden;
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-header {
+  background: transparent;
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-header::after {
+  display: none;
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-toolbar {
+  --background: transparent;
+  --color: var(--musify-text);
+  --border-color: var(--musify-border);
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-content {
+  --background: transparent;
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-item {
+  --background: transparent;
+  --border-color: var(--musify-border);
+  --color: var(--musify-text);
+}
+
+ion-modal:not(.now-playing-fullscreen-modal) ion-list-header {
+  --background: transparent;
+  --color: var(--musify-text-muted);
+}
+
+/* Liquid Glass Action Sheet (••• menu, Speed, Sleep, Offset) */
+ion-action-sheet {
+  --backdrop-opacity: 0.34;
+  --background: transparent;
+  --button-background: transparent;
+  --button-background-hover: var(--musify-surface-hover);
+  --button-background-selected: var(--musify-accent-soft);
+  --button-color: var(--musify-text);
+  --color: var(--musify-text-muted);
+}
+
+ion-action-sheet .action-sheet-container {
+  padding: 0 10px calc(10px + env(safe-area-inset-bottom)) !important;
+  gap: 8px;
+}
+
+ion-action-sheet .action-sheet-group {
+  border-radius: 22px !important;
+  background: var(--lg-overlay-bg) !important;
+  border: 1px solid var(--musify-border) !important;
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1px 0.5px var(--lg-rim-top),
+    inset 0 -0.5px 0 var(--lg-rim-bottom) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  overflow: hidden !important;
+}
+
+ion-action-sheet .action-sheet-group-cancel {
+  margin-top: 8px !important;
+}
+
+ion-action-sheet .action-sheet-title {
+  color: var(--musify-text-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid var(--musify-border) !important;
+  padding: 13px 16px !important;
+  text-align: center !important;
+}
+
+ion-action-sheet .action-sheet-button {
+  min-height: 48px !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: var(--musify-text) !important;
+  border-bottom: 1px solid var(--musify-border) !important;
+}
+
+ion-action-sheet .action-sheet-button:last-child {
+  border-bottom: none !important;
+}
+
+ion-action-sheet .action-sheet-button .action-sheet-icon {
+  color: var(--musify-text-muted) !important;
+  font-size: 19px !important;
+}
+
+ion-action-sheet .action-sheet-destructive,
+ion-action-sheet .action-sheet-destructive .action-sheet-icon {
+  color: var(--musify-danger) !important;
+}
+
+ion-action-sheet .action-sheet-cancel {
+  font-weight: 600 !important;
+  justify-content: center !important;
+}
+
+/* Liquid Glass Alert (confirm dialogs) */
+ion-alert {
+  --backdrop-opacity: 0.36;
+  --background: transparent;
+}
+
+ion-alert .alert-wrapper {
+  border-radius: 26px !important;
+  background: var(--lg-overlay-bg) !important;
+  border: 1px solid var(--musify-border) !important;
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1px 0.5px var(--lg-rim-top),
+    inset 0 -0.5px 0 var(--lg-rim-bottom) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  overflow: hidden !important;
+}
+
+ion-alert .alert-title {
+  color: var(--musify-text) !important;
+  font-weight: 700 !important;
+}
+
+ion-alert .alert-message {
+  color: var(--musify-text-muted) !important;
+}
+
+ion-alert .alert-button-group {
+  border-top: 1px solid var(--musify-border);
+}
+
+ion-alert .alert-button {
+  color: var(--musify-text) !important;
+  font-weight: 600 !important;
+}
+
+ion-alert .alert-button-role-destructive {
+  color: var(--musify-danger) !important;
+}
+
+/* Liquid Glass Toast Capsule */
+ion-toast {
+  --background: transparent;
+  --color: var(--musify-text);
+  --border-radius: 999px;
+  --box-shadow: none;
+}
+
+ion-toast::part(container) {
+  background: var(--lg-overlay-bg);
+  color: var(--musify-text);
+  border: 1px solid var(--musify-border);
+  border-radius: 999px;
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1px 0.5px var(--lg-rim-top);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+}
+
+ion-toast.ion-color-success::part(container) {
+  color: var(--musify-success);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+ion-toast.ion-color-danger::part(container) {
+  color: var(--musify-danger);
+  border-color: rgba(255, 96, 124, 0.3);
+}
+
+ion-toast.ion-color-medium::part(container) {
+  color: var(--musify-text);
+}
+
+/* Searchbar & Buttons glass polish */
+ion-searchbar.musify-search {
+  --background: var(--lg-card);
+  --border-radius: 999px;
+  --box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 0 0 1px var(--musify-border);
+}
+
+ion-button:not([fill="clear"]) {
+  --border-radius: 999px;
+}
+
+ion-button[fill="outline"] {
+  --border-color: var(--musify-border-strong);
+  --background: var(--lg-card);
+  --color: var(--musify-text);
 }
