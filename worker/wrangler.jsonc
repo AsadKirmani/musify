@@ -1,0 +1,10 @@
+{
+  "name": "musify-delete-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-26",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "musi-fy",
+    "CLOUDINARY_CLOUD_NAME": "dkhoayayq",
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://musi-fy.web.app,https://musi-fy.firebaseapp.com",
+  },
+}

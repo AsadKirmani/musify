@@ -11,7 +11,7 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { uploadToCloudinary } from "./cloudinary";
 import type { Song } from "../types/song";
 
@@ -233,5 +233,39 @@ export async function updateSong(
 }
 
 export async function deleteSong(songId: string): Promise<void> {
-  await deleteDoc(doc(db, "songs", songId));
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Song delete karne ke liye pehle login karo.");
+  }
+
+  const apiBaseUrl = String(import.meta.env.VITE_DELETE_API_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+
+  if (!apiBaseUrl) {
+    throw new Error("Delete API URL configured nahi hai.");
+  }
+
+  const idToken = await currentUser.getIdToken();
+  const response = await fetch(`${apiBaseUrl}/delete-song`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ songId }),
+  });
+
+  let data: { ok?: boolean; error?: string } = {};
+  try {
+    data = (await response.json()) as { ok?: boolean; error?: string };
+  } catch {
+    // Non-JSON error fallback
+  }
+
+  if (!response.ok || !data.ok) {
+    throw new Error(
+      data.error || `Delete fail ho gaya (HTTP ${response.status}).`,
+    );
+  }
 }

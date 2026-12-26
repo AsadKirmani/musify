@@ -4,6 +4,7 @@
       <ion-toolbar>
         <ion-title>Musify</ion-title>
         <ion-buttons slot="end">
+          <ion-button v-if="canInstall" @click="installApp">Install</ion-button>
           <ion-button router-link="/upload">Upload</ion-button>
           <ion-button v-if="authStore.isAuthenticated" @click="authStore.logout()">
             Logout
@@ -86,11 +87,13 @@ import {
 import { createOutline, trashOutline, closeOutline } from 'ionicons/icons'
 import { useAuthStore } from '../stores/auth'
 import { usePlayerStore } from '../stores/player'
+import { usePwaInstall } from '../composables/usePwaInstall'
 import { deleteSong, fetchSongs } from '../services/songs'
 import type { Song } from '../types/song'
 import SongItem from '../components/SongItem.vue'
 import EditSongModal from '../components/EditSongModal.vue'
 
+const { canInstall, installApp } = usePwaInstall()
 const authStore = useAuthStore()
 const player = usePlayerStore()
 
