@@ -5,17 +5,40 @@
         {{ player.errorMessage }}
       </p>
 
-      <div class="liquid-dock" :style="{ '--dock-tint': coverPalette.cardBg }">
+      <div
+        class="liquid-dock"
+        :style="{
+          '--dock-tint-a': coverPalette.cardBg,
+          '--dock-tint-b': coverPalette.cardBgEnd,
+        }"
+      >
+        <!-- Dynamic Background Layers -->
+        <div
+          v-if="coverBgStyle"
+          class="dock-cover-bg"
+          :style="coverBgStyle"
+          aria-hidden="true"
+        />
+        <div class="dock-palette-bg" aria-hidden="true" />
+        <div class="dock-scrim" aria-hidden="true" />
         <div class="dock-sheen" aria-hidden="true" />
-        <div class="dock-tint-layer" aria-hidden="true" />
 
         <div class="dock-grid">
           <!-- Left: Cover + Title + Artist + Like -->
           <div class="zone-left">
-            <button type="button" class="track-trigger" aria-label="Open Now Playing" @click="openPlayer('artwork')">
+            <button
+              type="button"
+              class="track-trigger"
+              aria-label="Open Now Playing"
+              @click="openPlayer('artwork')"
+            >
               <div class="dock-thumb">
-                <img v-if="player.currentSong.coverUrl && !hasCoverError" :src="player.currentSong.coverUrl"
-                  :alt="player.currentSong.title" @error="hasCoverError = true" />
+                <img
+                  v-if="player.currentSong.coverUrl && !hasCoverError"
+                  :src="player.currentSong.coverUrl"
+                  :alt="player.currentSong.title"
+                  @error="hasCoverError = true"
+                />
                 <div v-else class="cover-fallback" aria-hidden="true">
                   <ion-icon :icon="musicalNotes" />
                 </div>
@@ -27,9 +50,14 @@
               </div>
             </button>
 
-            <button type="button" class="icon-btn" :class="{ 'icon-btn--danger': isCurrentLiked }"
-              :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'" :title="isCurrentLiked ? 'Unlike' : 'Like'"
-              @click="handleToggleLike">
+            <button
+              type="button"
+              class="icon-btn"
+              :class="{ 'icon-btn--danger': isCurrentLiked }"
+              :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'"
+              :title="isCurrentLiked ? 'Unlike' : 'Like'"
+              @click="handleToggleLike"
+            >
               <ion-icon :icon="isCurrentLiked ? heart : heartOutline" />
             </button>
           </div>
@@ -37,30 +65,55 @@
           <!-- Center: Transport & Desktop Seekbar -->
           <div class="zone-center">
             <div class="transport-row">
-              <button type="button" class="icon-btn desktop-only" :class="{ 'icon-btn--active': player.isShuffle }"
-                aria-label="Toggle shuffle" title="Shuffle" @click="player.toggleShuffle()">
+              <button
+                type="button"
+                class="icon-btn desktop-only"
+                :class="{ 'icon-btn--active': player.isShuffle }"
+                aria-label="Toggle shuffle"
+                title="Shuffle"
+                @click="player.toggleShuffle()"
+              >
                 <ion-icon :icon="shuffle" />
               </button>
 
-              <button type="button" class="icon-btn desktop-only" aria-label="Previous song" title="Previous"
-                @click="player.prev()">
+              <button
+                type="button"
+                class="icon-btn desktop-only"
+                aria-label="Previous song"
+                title="Previous"
+                @click="player.prev()"
+              >
                 <ion-icon :icon="playSkipBack" />
               </button>
 
-              <button type="button" class="mono-play-btn" aria-label="Play or pause"
-                :title="player.isPlaying ? 'Pause' : 'Play'" @click="player.togglePlay()">
+              <button
+                type="button"
+                class="mono-play-btn"
+                aria-label="Play or pause"
+                :title="player.isPlaying ? 'Pause' : 'Play'"
+                @click="player.togglePlay()"
+              >
                 <ion-icon :icon="player.isPlaying ? pause : play" />
               </button>
 
-              <button type="button" class="icon-btn desktop-only" aria-label="Next song" title="Next"
-                @click="player.next()">
+              <button
+                type="button"
+                class="icon-btn desktop-only"
+                aria-label="Next song"
+                title="Next"
+                @click="player.next()"
+              >
                 <ion-icon :icon="playSkipForward" />
               </button>
 
-              <button type="button" class="icon-btn repeat-btn desktop-only"
+              <button
+                type="button"
+                class="icon-btn repeat-btn desktop-only"
                 :class="{ 'icon-btn--active': player.repeatMode !== 'off' }"
-                :aria-label="`Repeat mode: ${player.repeatMode}`" :title="`Repeat: ${player.repeatMode}`"
-                @click="player.cycleRepeat()">
+                :aria-label="`Repeat mode: ${player.repeatMode}`"
+                :title="`Repeat: ${player.repeatMode}`"
+                @click="player.cycleRepeat()"
+              >
                 <ion-icon :icon="repeat" />
                 <span v-if="player.repeatMode === 'one'" class="repeat-one">1</span>
               </button>
@@ -68,44 +121,90 @@
 
             <div class="seek-row desktop-only-flex">
               <span class="time-label">{{ formatTime(displayTime) }}</span>
-              <input type="range" class="lg-range" aria-label="Seek audio position" :min="0"
-                :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime" :disabled="sliderMax <= 0"
-                :style="{ '--pct': `${displayPercent}%` }" @input="onSeekInput" @change="onSeekCommit"
-                @pointerup="commitIfSeeking" @touchend="commitIfSeeking" @pointercancel="cancelSeeking"
-                @blur="cancelSeeking" />
+              <input
+                type="range"
+                class="lg-range"
+                aria-label="Seek audio position"
+                :min="0"
+                :max="sliderMax > 0 ? sliderMax : 1"
+                :step="0.1"
+                :value="displayTime"
+                :disabled="sliderMax <= 0"
+                :style="{ '--pct': `${displayPercent}%` }"
+                @input="onSeekInput"
+                @change="onSeekCommit"
+                @pointerup="commitIfSeeking"
+                @touchend="commitIfSeeking"
+                @pointercancel="cancelSeeking"
+                @blur="cancelSeeking"
+              />
               <span class="time-label right">{{ formatTime(sliderMax) }}</span>
             </div>
           </div>
 
           <!-- Right: Desktop Tools & Volume -->
           <div class="zone-right desktop-only-flex">
-            <button type="button" class="speed-pill" :class="{ active: player.playbackRate !== 1 }"
-              aria-label="Playback speed" title="Playback speed" @click="openSpeedPicker">
+            <button
+              type="button"
+              class="speed-pill"
+              :class="{ active: player.playbackRate !== 1 }"
+              aria-label="Playback speed"
+              title="Playback speed"
+              @click="openSpeedPicker"
+            >
               <span>{{ player.playbackRate }}x</span>
             </button>
 
-            <button type="button" class="icon-btn" aria-label="Show lyrics" title="Lyrics"
-              @click="openPlayer('lyrics')">
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="Show lyrics"
+              title="Lyrics"
+              @click="openPlayer('lyrics')"
+            >
               <ion-icon :icon="readerOutline" />
             </button>
 
-            <button type="button" class="icon-btn" aria-label="Open queue" title="Up Next" @click="isQueueOpen = true">
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="Open queue"
+              title="Up Next"
+              @click="isQueueOpen = true"
+            >
               <ion-icon :icon="listOutline" />
             </button>
 
             <div class="volume-wrap">
-              <button type="button" class="icon-btn"
-                :aria-label="player.isMuted || player.volume === 0 ? 'Unmute' : 'Mute'" title="Mute / Unmute"
-                @click="player.toggleMute()">
+              <button
+                type="button"
+                class="icon-btn"
+                :aria-label="player.isMuted || player.volume === 0 ? 'Unmute' : 'Mute'"
+                title="Mute / Unmute"
+                @click="player.toggleMute()"
+              >
                 <ion-icon :icon="volumeIcon" />
               </button>
-              <input type="range" class="lg-range volume-range" aria-label="Volume" :min="0" :max="1" :step="0.01"
-                :value="effectiveVolume" :style="{ '--pct': `${Math.round(effectiveVolume * 100)}%` }"
-                @input="onVolumeInput" />
+              <input
+                type="range"
+                class="lg-range volume-range"
+                aria-label="Volume"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                :value="effectiveVolume"
+                :style="{ '--pct': `${Math.round(effectiveVolume * 100)}%` }"
+                @input="onVolumeInput"
+              />
             </div>
 
-            <button type="button" class="icon-btn icon-btn--tinted" aria-label="Expand player" title="Open full player"
-              @click="openPlayer('artwork')">
+            <button
+              type="button"
+              class="icon-btn icon-btn--tinted"
+              aria-label="Expand player"
+              title="Open full player"
+              @click="openPlayer('artwork')"
+            >
               <ion-icon :icon="expandOutline" />
             </button>
           </div>
@@ -113,17 +212,39 @@
 
         <!-- Mobile Interactive Hairline Progress Bar -->
         <div class="mobile-progress-track" aria-hidden="true">
-          <div class="mobile-progress-fill" :style="{ width: `${displayPercent}%` }" />
+          <div
+            class="mobile-progress-fill"
+            :style="{ width: `${displayPercent}%` }"
+          />
         </div>
-        <input type="range" class="mobile-seek-input" aria-label="Seek audio position" :min="0"
-          :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime" :disabled="sliderMax <= 0"
-          @input="onSeekInput" @change="onSeekCommit" @pointerup="commitIfSeeking" @touchend="commitIfSeeking"
-          @pointercancel="cancelSeeking" @blur="cancelSeeking" @click.stop @pointerdown.stop @touchstart.stop
-          @keydown.stop />
+        <input
+          type="range"
+          class="mobile-seek-input"
+          aria-label="Seek audio position"
+          :min="0"
+          :max="sliderMax > 0 ? sliderMax : 1"
+          :step="0.1"
+          :value="displayTime"
+          :disabled="sliderMax <= 0"
+          @input="onSeekInput"
+          @change="onSeekCommit"
+          @pointerup="commitIfSeeking"
+          @touchend="commitIfSeeking"
+          @pointercancel="cancelSeeking"
+          @blur="cancelSeeking"
+          @click.stop
+          @pointerdown.stop
+          @touchstart.stop
+          @keydown.stop
+        />
       </div>
     </footer>
 
-    <NowPlayingModal :is-open="isSheetOpen" :initial-view="sheetInitialView" @close="isSheetOpen = false" />
+    <NowPlayingModal
+      :is-open="isSheetOpen"
+      :initial-view="sheetInitialView"
+      @close="isSheetOpen = false"
+    />
     <QueueModal :is-open="isQueueOpen" @close="isQueueOpen = false" />
   </template>
 </template>
@@ -179,6 +300,12 @@ const isSheetOpen = ref(false);
 const sheetInitialView = ref<"artwork" | "lyrics">("artwork");
 const isQueueOpen = ref(false);
 const coverPalette = ref<CoverPalette>(DEFAULT_COVER_PALETTE);
+
+const coverBgStyle = computed(() => {
+  const url = player.currentSong?.coverUrl;
+  if (!url || hasCoverError.value) return null;
+  return { backgroundImage: `url(${JSON.stringify(url)})` };
+});
 
 const sliderMax = computed(() =>
   player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0,
@@ -334,34 +461,62 @@ async function openSpeedPicker() {
     var(--lg-shadow),
     inset 0 1px 0.5px var(--lg-rim-top),
     inset 0 -0.5px 0 var(--lg-rim-bottom);
-  backdrop-filter: var(--lg-blur);
-  -webkit-backdrop-filter: var(--lg-blur);
   overflow: hidden;
+  isolation: isolate;
 }
 
-.dock-sheen {
+/* Layer 1: Real blurred album artwork across the entire pill */
+.dock-cover-bg {
   position: absolute;
-  inset: 0;
-  background: var(--lg-sheen);
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(32px) saturate(1.85);
+  transform: scale(1.25);
+  opacity: var(--lg-dyn-blur-opacity);
   pointer-events: none;
   z-index: 0;
+  transition: opacity 0.4s ease;
 }
 
-.dock-tint-layer {
+/* Layer 2: Extracted cover-palette harmonic gradient */
+.dock-palette-bg {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 8% 50%,
-      var(--dock-tint, transparent) 0%,
-      transparent 52%);
-  opacity: var(--lg-wash-opacity);
+  background: linear-gradient(
+    125deg,
+    var(--dock-tint-a, transparent) 0%,
+    var(--dock-tint-b, transparent) 100%
+  );
+  opacity: var(--lg-dyn-tint-opacity);
   pointer-events: none;
   z-index: 0;
   transition: background 0.5s ease;
 }
 
+/* Layer 3: Adaptive Liquid Glass frosted scrim for crisp contrast */
+.dock-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--lg-dyn-dock-scrim);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Layer 4: Optical specular sheen */
+.dock-sheen {
+  position: absolute;
+  inset: 0;
+  background: var(--lg-sheen);
+  pointer-events: none;
+  z-index: 1;
+}
+
 .dock-grid {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -397,7 +552,7 @@ async function openSpeedPicker() {
   overflow: hidden;
   flex-shrink: 0;
   background: var(--musify-surface-hover);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
 }
 
 .dock-thumb img {
@@ -463,7 +618,7 @@ async function openSpeedPicker() {
   background: var(--musify-text);
   color: var(--musify-contrast-ink);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
 }
 
@@ -510,7 +665,7 @@ async function openSpeedPicker() {
   border-radius: 999px;
   background: var(--lg-track);
   overflow: hidden;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -527,10 +682,10 @@ async function openSpeedPicker() {
   right: 16px;
   bottom: 0;
   width: calc(100% - 32px);
-  height: 16px;
+  height: 18px;
   margin: 0;
   opacity: 0;
-  z-index: 3;
+  z-index: 4;
   cursor: pointer;
 }
 
@@ -563,9 +718,11 @@ async function openSpeedPicker() {
 .lg-range::-webkit-slider-runnable-track {
   height: 3.5px;
   border-radius: 999px;
-  background: linear-gradient(to right,
-      var(--lg-fill) var(--pct, 0%),
-      var(--lg-track) var(--pct, 0%));
+  background: linear-gradient(
+    to right,
+    var(--lg-fill) var(--pct, 0%),
+    var(--lg-track) var(--pct, 0%)
+  );
 }
 
 .lg-range::-webkit-slider-thumb {
