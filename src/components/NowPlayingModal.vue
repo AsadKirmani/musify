@@ -10,19 +10,32 @@
       :style="{
         '--np-top': coverPalette.bgTop,
         '--np-mid': coverPalette.bgMid,
+        '--np-accent': coverPalette.cardBg,
       }"
     >
-      <!-- Full-bleed cover artwork background -->
+      <!-- Layer 0: Always-on dynamic palette background -->
+      <div class="np-dynamic-bg" aria-hidden="true" />
+
+      <!-- Layer 1: Full-bleed blurred artwork wash (corners match cover colors) -->
+      <div
+        v-if="coverBgStyle"
+        class="np-ambient-blur"
+        :style="coverBgStyle"
+        aria-hidden="true"
+      />
+
+      <!-- Layer 2: Cover artwork faded from all 4 sides & corners -->
       <div
         v-if="coverBgStyle"
         class="np-cover-bg"
         :style="coverBgStyle"
         aria-hidden="true"
       />
-      <div v-else class="np-fallback-bg" aria-hidden="true" />
 
-      <!-- Progressive soft blur behind lower lyrics + player dock -->
+      <!-- Layer 3: Progressive blur behind lower lyrics + dock -->
       <div class="np-lower-blur" aria-hidden="true" />
+
+      <!-- Layer 4: Subtle readability scrim -->
       <div class="np-scrim" aria-hidden="true" />
 
       <!-- Minimal Floating Top Bar -->
@@ -52,7 +65,7 @@
 
       <!-- Responsive Unified Stage -->
       <main class="np-stage">
-        <!-- Desktop uncropped artwork card (hidden on mobile because cover is full-bleed background) -->
+        <!-- Desktop uncropped artwork card (hidden on mobile because cover is faded in background) -->
         <section class="desktop-art-col" aria-hidden="true">
           <div class="desktop-art-frame">
             <img
@@ -69,7 +82,7 @@
 
         <!-- Main Column: Open Cover Showcase + 1/3 Lyrics + Compact Glass Player -->
         <section class="np-main-col">
-          <!-- Flexible spacer lets the cover background breathe on mobile -->
+          <!-- Flexible spacer lets the faded cover background breathe on mobile -->
           <div class="cover-spacer" aria-hidden="true" />
 
           <!-- ~1/3 Screen Pure Lyrics Area -->
@@ -943,65 +956,135 @@ onBeforeUnmount(() => {
   isolation: isolate;
 }
 
-/* Layer 1: Full-bleed crisp cover artwork background */
+/* Layer 0: Always-on dynamic palette gradient */
+.np-dynamic-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 85% 60% at 50% 24%,
+      var(--np-accent, #3b3538) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      var(--np-top, #27272e) 0%,
+      var(--np-mid, #141418) 58%,
+      #0b0b0d 100%
+    );
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.5s ease;
+}
+
+/* Layer 1: Soft blurred cover wash behind all 4 edges & corners */
+.np-ambient-blur {
+  position: absolute;
+  inset: -48px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(58px) saturate(1.75) brightness(0.76);
+  transform: scale(1.22);
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Layer 2: Upper cover faded seamlessly on all 4 sides and corners */
 .np-cover-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 560px);
+  height: clamp(320px, 66dvh, 540px);
   background-size: cover;
-  background-position: center 18%;
-  transform: scale(1.02);
+  background-position: center 22%;
   pointer-events: none;
   z-index: 0;
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse 64% 60% at 50% 42%,
+      #000 32%,
+      rgba(0, 0, 0, 0.76) 55%,
+      rgba(0, 0, 0, 0.22) 78%,
+      transparent 98%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 18%,
+      #000 82%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 14%,
+      #000 56%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(
+      ellipse 64% 60% at 50% 42%,
+      #000 32%,
+      rgba(0, 0, 0, 0.76) 55%,
+      rgba(0, 0, 0, 0.22) 78%,
+      transparent 98%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 18%,
+      #000 82%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 14%,
+      #000 56%,
+      transparent 100%
+    );
+  mask-composite: intersect;
 }
 
-.np-fallback-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    var(--np-top, #27272e) 0%,
-    var(--np-mid, #141418) 60%,
-    #0b0b0d 100%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Layer 2: Progressive blur behind lower 2/3 (lyrics + dock) */
+/* Layer 3: Progressive blur behind lower lyrics + dock */
 .np-lower-blur {
   position: absolute;
   inset: 0;
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    transparent 24%,
-    rgba(0, 0, 0, 0.7) 52%,
-    #000 76%
+    transparent 38%,
+    rgba(0, 0, 0, 0.72) 64%,
+    #000 84%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    transparent 24%,
-    rgba(0, 0, 0, 0.7) 52%,
-    #000 76%
+    transparent 38%,
+    rgba(0, 0, 0, 0.72) 64%,
+    #000 84%
   );
   pointer-events: none;
   z-index: 0;
 }
 
-/* Layer 3: Adaptive dark gradient scrim so text stays sharp even on bright covers */
+/* Layer 4: Lighter scrim so lower corners keep their dynamic color tint */
 .np-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(8, 8, 12, 0.34) 0%,
-    rgba(8, 8, 12, 0.14) 24%,
-    rgba(8, 8, 12, 0.52) 52%,
-    rgba(8, 8, 12, 0.78) 78%,
-    rgba(8, 8, 12, 0.88) 100%
+    rgba(8, 8, 12, 0.22) 0%,
+    rgba(8, 8, 12, 0.06) 26%,
+    rgba(8, 8, 12, 0.32) 54%,
+    rgba(8, 8, 12, 0.56) 80%,
+    rgba(8, 8, 12, 0.72) 100%
   );
   pointer-events: none;
   z-index: 0;
@@ -1399,6 +1482,10 @@ onBeforeUnmount(() => {
 
 /* Landscape mobile phones */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  .np-cover-bg {
+    display: none;
+  }
+
   .np-stage {
     padding: 0 20px calc(10px + env(safe-area-inset-bottom));
   }
@@ -1438,22 +1525,26 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Desktop (full-bleed blurred background + crisp uncropped cover left, pure lyrics + compact dock right) */
+/* Desktop (blurred dynamic background + crisp uncropped cover left, pure lyrics + compact dock right) */
 @media (min-width: 960px) {
   .np-cover-bg {
-    filter: blur(42px) saturate(1.55);
-    transform: scale(1.16);
+    display: none;
   }
 
   .np-lower-blur {
     display: none;
   }
 
+  .np-ambient-blur {
+    filter: blur(64px) saturate(1.6) brightness(0.72);
+    opacity: 0.72;
+  }
+
   .np-scrim {
     background: linear-gradient(
       145deg,
-      rgba(10, 10, 14, 0.44) 0%,
-      rgba(10, 10, 14, 0.62) 100%
+      rgba(10, 10, 14, 0.36) 0%,
+      rgba(10, 10, 14, 0.56) 100%
     );
   }
 
