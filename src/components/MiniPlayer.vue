@@ -26,10 +26,14 @@
     <div class="controls-row">
       <ion-thumbnail class="mini-thumb">
         <img
-          :src="player.currentSong.coverUrl || '/default-cover.svg'"
+          v-if="player.currentSong.coverUrl && !hasCoverError"
+          :src="player.currentSong.coverUrl"
           :alt="player.currentSong.title"
-          @error="onImageError"
+          @error="hasCoverError = true"
         />
+        <div v-else class="cover-fallback" aria-hidden="true">
+          <ion-icon :icon="musicalNotes" />
+        </div>
       </ion-thumbnail>
 
       <div class="track-meta">
@@ -82,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import {
   IonButton,
   IonIcon,
@@ -96,6 +100,7 @@ import {
   playSkipBack,
   playSkipForward,
   shuffle,
+  musicalNotes,
 } from 'ionicons/icons'
 import { usePlayerStore } from '../stores/player'
 import { formatTime } from '../utils/format'
@@ -103,6 +108,14 @@ import { formatTime } from '../utils/format'
 const player = usePlayerStore()
 const isSeeking = ref(false)
 const seekPreview = ref(0)
+const hasCoverError = ref(false)
+
+watch(
+  () => player.currentSong?.coverUrl,
+  () => {
+    hasCoverError.value = false
+  }
+)
 
 function onSeekInput(event: CustomEvent) {
   const val = event.detail.value
@@ -117,13 +130,6 @@ function onSeekChange(event: CustomEvent) {
   isSeeking.value = false
   if (typeof val === 'number') {
     player.seek(val)
-  }
-}
-
-function onImageError(event: Event) {
-  const img = event.target as HTMLImageElement
-  if (!img.src.endsWith('/default-cover.svg')) {
-    img.src = '/default-cover.svg'
   }
 }
 </script>
@@ -176,6 +182,18 @@ function onImageError(event: Event) {
   height: 44px;
   flex-shrink: 0;
   --border-radius: 6px;
+}
+
+.cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ion-color-step-100, rgba(128, 128, 128, 0.16));
+  color: var(--ion-color-medium);
+  font-size: 20px;
 }
 
 .track-meta {
