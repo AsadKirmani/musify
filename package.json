@@ -13,6 +13,7 @@
     "@ionic/vue-router": "^9.1.2",
     "firebase": "^13.5.1",
     "ionicons": "^8.1.1",
+    "jsmediatags": "^3.9.7",
     "pinia": "^4.1.1",
     "vue": "^3.5.48",
     "vue-router": "^5.7.7"
