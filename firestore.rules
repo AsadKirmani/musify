@@ -1,0 +1,84 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Assumed Data Model — Collection: songs/{songId}
+    // - title: string (required, 1..150)
+    // - artist: string (required, 1..150)
+    // - album: string (required, 0..150)
+    // - year: string (optional, <= 10)
+    // - trackNumber: number (optional, 0..9999)
+    // - durationSeconds: number (required, 0..86400)
+    // - audioUrl: string (required, https://, <= 1000)
+    // - audioPublicId: string (required, 1..300)
+    // - coverUrl: string (optional, https://, <= 1000)
+    // - coverPublicId: string (optional, <= 300)
+    // - ownerId: string (required, auth.uid, immutable)
+    // - createdAt: timestamp (required, server time on create, immutable)
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string
+        && url.size() <= 1000
+        && url.matches('^https://.*');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidSong(data) {
+      let allowedKeys = [
+        'title', 'artist', 'album', 'year', 'trackNumber',
+        'durationSeconds', 'audioUrl', 'audioPublicId',
+        'coverUrl', 'coverPublicId', 'ownerId', 'createdAt'
+      ];
+      let requiredKeys = [
+        'title', 'artist', 'album', 'durationSeconds',
+        'audioUrl', 'audioPublicId', 'ownerId', 'createdAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 150
+        && data.artist is string && data.artist.size() > 0 && data.artist.size() <= 150
+        && data.album is string && data.album.size() <= 150
+        && isValidOptionalString(data, 'year', 10)
+        && (!('trackNumber' in data) || (data.trackNumber is number && data.trackNumber >= 0 && data.trackNumber <= 9999))
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && isValidHttpsUrl(data.audioUrl)
+        && data.audioPublicId is string && data.audioPublicId.size() > 0 && data.audioPublicId.size() <= 300
+        && (!('coverUrl' in data) || isValidHttpsUrl(data.coverUrl))
+        && isValidOptionalString(data, 'coverPublicId', 300)
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    match /songs/{songId} {
+      // Koi bhi user songs sun sakta hai; private library chahiye to `if isAuthenticated();` kar dein
+      allow read: if true;
+
+      allow create: if isAuthenticated()
+        && isValidSong(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidSong(request.resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

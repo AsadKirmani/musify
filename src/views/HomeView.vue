@@ -5,26 +5,23 @@
         <ion-title>Musify</ion-title>
         <ion-buttons slot="end">
           <ion-button router-link="/upload">Upload</ion-button>
+          <ion-button v-if="authStore.isAuthenticated" @click="authStore.logout()">
+            Logout
+          </ion-button>
+          <ion-button v-else router-link="/login">
+            Login
+          </ion-button>
         </ion-buttons>
       </ion-toolbar>
       <ion-toolbar>
-        <ion-searchbar
-          v-model="searchQuery"
-          placeholder="Search song, artist, or album"
-        />
+        <ion-searchbar v-model="searchQuery" placeholder="Search song, artist, or album" />
       </ion-toolbar>
     </ion-header>
 
     <ion-content :class="{ 'has-player': !!player.currentSong }">
       <ion-list v-if="filteredSongs.length > 0">
-        <SongItem
-          v-for="song in filteredSongs"
-          :key="song.id"
-          :song="song"
-          :is-active="player.currentSong?.id === song.id"
-          :is-playing="player.isPlaying"
-          @select="handleSelect"
-        />
+        <SongItem v-for="song in filteredSongs" :key="song.id" :song="song"
+          :is-active="player.currentSong?.id === song.id" :is-playing="player.isPlaying" @select="handleSelect" />
       </ion-list>
 
       <ion-item v-else lines="none">
@@ -55,6 +52,9 @@ import { usePlayerStore } from '../stores/player'
 import { mockSongs } from '../data/mockSongs'
 import type { Song } from '../types/song'
 import SongItem from '../components/SongItem.vue'
+import { useAuthStore } from '../stores/auth'
+
+const authStore = useAuthStore()
 
 const player = usePlayerStore()
 const searchQuery = ref('')
