@@ -1,139 +1,216 @@
 <template>
-    <ion-modal :is-open="isOpen" @didDismiss="emit('close')">
-        <ion-header class="ion-no-border">
-            <ion-toolbar class="transparent-toolbar">
-                <ion-buttons slot="start">
-                    <ion-button aria-label="Close player" @click="emit('close')">
-                        <ion-icon slot="icon-only" :icon="chevronDown" />
-                    </ion-button>
-                </ion-buttons>
-                <ion-title class="sheet-title">
-                    {{ showLyrics ? "Lyrics" : "Now Playing" }}
-                </ion-title>
-                <ion-buttons slot="end">
-                    <ion-button :color="showLyrics ? 'primary' : undefined"
-                        :aria-label="showLyrics ? 'Show artwork' : 'Show lyrics'" @click="showLyrics = !showLyrics">
-                        <ion-icon slot="icon-only" :icon="readerOutline" />
-                    </ion-button>
-                    <ion-button aria-label="Open queue" @click="isQueueOpen = true">
-                        <ion-icon slot="icon-only" :icon="listOutline" />
-                    </ion-button>
-                </ion-buttons>
-            </ion-toolbar>
-        </ion-header>
+    <ion-modal :is-open="isOpen" css-class="now-playing-fullscreen-modal" @didDismiss="emit('close')">
+        <div v-if="player.currentSong" class="np-root" :style="{ '--np-tint': coverPalette.bgTop }">
+            <div class="ambient-wash" aria-hidden="true" />
 
-        <ion-content v-if="player.currentSong" class="now-playing-content" :scroll-y="!showLyrics">
-            <div class="player-shell" :class="{ 'lyrics-mode': showLyrics }">
-                <div v-if="player.currentSong.coverUrl && !hasCoverError" class="ambient-bg"
-                    :style="{ backgroundImage: `url(${player.currentSong.coverUrl})` }" aria-hidden="true" />
+            <!-- Minimal Floating Top Bar -->
+            <header class="np-topbar">
+                <button type="button" class="icon-btn icon-btn--tinted" aria-label="Close player"
+                    @click="emit('close')">
+                    <ion-icon :icon="chevronDown" />
+                </button>
 
-                <!-- Artwork mode -->
-                <template v-if="!showLyrics">
-                    <div class="artwork-wrap">
+                <div class="mode-capsule" role="tablist" aria-label="Player view">
+                    <button type="button" class="mode-btn" :class="{ active: !showLyrics }" role="tab"
+                        :aria-selected="!showLyrics" @click="showLyrics = false">
+                        Track
+                    </button>
+                    <button type="button" class="mode-btn" :class="{ active: showLyrics }" role="tab"
+                        :aria-selected="showLyrics" @click="showLyrics = true">
+                        Lyrics
+                    </button>
+                </div>
+
+                <button type="button" class="icon-btn icon-btn--tinted" aria-label="More options" @click="openMoreMenu">
+                    <ion-icon :icon="ellipsisHorizontal" />
+                </button>
+            </header>
+
+            <!-- Responsive Minimal Stage -->
+            <main class="np-stage" :class="{ 'lyrics-open': showLyrics }">
+                <section class="artwork-col" :class="{ 'mobile-hide': showLyrics }">
+                    <div class="art-frame">
                         <img v-if="player.currentSong.coverUrl && !hasCoverError" :src="player.currentSong.coverUrl"
-                            :alt="player.currentSong.title" class="artwork-img" @error="hasCoverError = true" />
-                        <div v-else class="artwork-fallback" aria-hidden="true">
+                            :alt="player.currentSong.title" @error="hasCoverError = true" />
+                        <div v-else class="art-fallback" aria-hidden="true">
                             <ion-icon :icon="musicalNotes" />
                         </div>
                     </div>
 
-                    <div class="track-header">
-                        <h2 class="track-title">{{ player.currentSong.title }}</h2>
-                        <p class="track-subtitle">
-                            {{ player.currentSong.artist }}
-                            <span v-if="player.currentSong.album">
-                                • {{ player.currentSong.album }}
-                            </span>
-                        </p>
+                    <div class="meta-line desktop-only-flex">
+                        <span v-if="player.currentSong.album">{{ player.currentSong.album }}</span>
+                        <span v-if="player.currentSong.album && player.currentSong.year">•</span>
+                        <span v-if="player.currentSong.year">{{ player.currentSong.year }}</span>
+                        <span v-if="player.currentSong.year || player.currentSong.album">•</span>
+                        <span>{{ formatTime(sliderMax || player.currentSong.durationSeconds) }}</span>
                     </div>
-                </template>
+                </section>
 
-                <!-- Lyrics mode -->
-                <template v-else>
-                    <div class="track-header compact-header">
-                        <h2 class="track-title compact-title">
-                            {{ player.currentSong.title }}
-                        </h2>
-                        <p class="track-subtitle compact-subtitle">
-                            {{ player.currentSong.artist }}
-                        </p>
-                    </div>
+                <!-- Liquid Glass Control / Lyrics Panel -->
+                <section class="glass-panel" :class="{ 'is-lyrics': showLyrics }">
+                    <div class="panel-sheen" aria-hidden="true" />
 
-                    <div class="lyrics-stage">
-                        <LyricsView :song-id="player.currentSong.id" :lyrics="currentSavedLyrics"
-                            :preview-lyrics="previewLyrics" :current-time="displayTime" :is-loading="isLoadingLyrics"
-                            :is-fetching-online="isFetchingOnline" :is-saving="isSavingLyrics"
-                            :error-message="lyricsError" :info-message="lyricsInfo" :can-edit="canEditLyrics"
-                            :offset-ms="localOffsetMs" @seek="player.seek" @fetch-online="handleFetchOnlineLyrics"
-                            @open-editor="isLyricsEditorOpen = true" @adjust-offset="handleAdjustOffset"
-                            @save-preview="handleSavePreview" @discard-preview="discardPreview" />
-                    </div>
-                </template>
+                    <template v-if="!showLyrics">
+                        <div class="track-header">
+                            <div class="track-text">
+                                <h2 class="track-title">{{ player.currentSong.title }}</h2>
+                                <p class="track-artist">
+                                    {{ player.currentSong.artist }}
+                                    <span v-if="player.currentSong.album" class="mobile-album">
+                                        • {{ player.currentSong.album }}
+                                    </span>
+                                </p>
+                            </div>
 
-                <p v-if="player.errorMessage" class="player-error">
-                    {{ player.errorMessage }}
-                </p>
-
-                <div class="controls-group">
-                    <div class="seek-section" @touchstart.stop @pointerdown.stop>
-                        <input type="range" class="seek-bar" aria-label="Seek audio position" :min="0"
-                            :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime"
-                            :disabled="sliderMax <= 0" :style="{ '--progress': `${displayPercent}%` }"
-                            @input="onSeekInput" @change="onSeekCommit" @pointercancel="cancelSeeking"
-                            @blur="cancelSeeking" />
-
-                        <div class="time-row">
-                            <span>{{ formatTime(displayTime) }}</span>
-                            <span>{{ formatTime(sliderMax) }}</span>
+                            <button type="button" class="icon-btn icon-btn--tinted"
+                                :class="{ 'icon-btn--danger': isCurrentLiked }"
+                                :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'"
+                                @click="handleToggleCurrentLike">
+                                <ion-icon :icon="isCurrentLiked ? heart : heartOutline" />
+                            </button>
                         </div>
-                    </div>
 
-                    <div class="transport-row">
-                        <ion-button fill="clear" :color="player.isShuffle ? 'primary' : 'medium'"
-                            aria-label="Toggle shuffle" @click="player.toggleShuffle()">
-                            <ion-icon slot="icon-only" :icon="shuffle" />
-                        </ion-button>
+                        <p v-if="player.errorMessage" class="np-error">
+                            {{ player.errorMessage }}
+                        </p>
 
-                        <ion-button fill="clear" color="dark" aria-label="Previous song" @click="player.prev()">
-                            <ion-icon slot="icon-only" :icon="playSkipBack" class="skip-icon" />
-                        </ion-button>
+                        <div class="seek-block" @touchstart.stop @pointerdown.stop>
+                            <input type="range" class="lg-range np-range" aria-label="Seek audio position" :min="0"
+                                :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime"
+                                :disabled="sliderMax <= 0" :style="{ '--pct': `${displayPercent}%` }"
+                                @input="onSeekInput" @change="onSeekCommit" @pointerup="commitIfSeeking"
+                                @touchend="commitIfSeeking" @pointercancel="cancelSeeking" @blur="cancelSeeking" />
+                            <div class="time-row">
+                                <span>{{ formatTime(displayTime) }}</span>
+                                <span>{{ formatTime(sliderMax) }}</span>
+                            </div>
+                        </div>
 
-                        <ion-button shape="round" class="play-circle" aria-label="Play or pause"
-                            @click="player.togglePlay()">
-                            <ion-icon slot="icon-only" :icon="player.isPlaying ? pause : play" class="play-icon" />
-                        </ion-button>
+                        <div class="transport-row">
+                            <button type="button" class="icon-btn" :class="{ 'icon-btn--active': player.isShuffle }"
+                                aria-label="Toggle shuffle" @click="player.toggleShuffle()">
+                                <ion-icon :icon="shuffle" />
+                            </button>
 
-                        <ion-button fill="clear" color="dark" aria-label="Next song" @click="player.next()">
-                            <ion-icon slot="icon-only" :icon="playSkipForward" class="skip-icon" />
-                        </ion-button>
+                            <button type="button" class="icon-btn skip-btn" aria-label="Previous song"
+                                @click="player.prev()">
+                                <ion-icon :icon="playSkipBack" />
+                            </button>
 
-                        <ion-button fill="clear" class="repeat-btn"
-                            :color="player.repeatMode !== 'off' ? 'primary' : 'medium'"
-                            :aria-label="`Repeat mode: ${player.repeatMode}`" @click="player.cycleRepeat()">
-                            <ion-icon slot="icon-only" :icon="repeat" />
-                            <span v-if="player.repeatMode === 'one'" class="repeat-one-badge">
-                                1
-                            </span>
-                        </ion-button>
-                    </div>
+                            <button type="button" class="main-play-btn" aria-label="Play or pause"
+                                @click="player.togglePlay()">
+                                <ion-icon :icon="player.isPlaying ? pause : play" />
+                            </button>
 
-                    <div class="extra-row">
-                        <ion-button fill="clear" size="small" :color="player.playbackRate !== 1 ? 'primary' : 'medium'"
-                            @click="openSpeedPicker">
-                            <ion-icon slot="start" :icon="speedometerOutline" />
-                            {{ player.playbackRate }}x
-                        </ion-button>
+                            <button type="button" class="icon-btn skip-btn" aria-label="Next song"
+                                @click="player.next()">
+                                <ion-icon :icon="playSkipForward" />
+                            </button>
 
-                        <ion-button fill="clear" size="small"
-                            :color="player.sleepTimerMode !== 'off' ? 'primary' : 'medium'"
-                            @click="openSleepTimerPicker">
-                            <ion-icon slot="start" :icon="moonOutline" />
-                            {{ sleepTimerLabel }}
-                        </ion-button>
-                    </div>
-                </div>
-            </div>
-        </ion-content>
+                            <button type="button" class="icon-btn repeat-btn"
+                                :class="{ 'icon-btn--active': player.repeatMode !== 'off' }"
+                                :aria-label="`Repeat mode: ${player.repeatMode}`" @click="player.cycleRepeat()">
+                                <ion-icon :icon="repeat" />
+                                <span v-if="player.repeatMode === 'one'" class="repeat-one">1</span>
+                            </button>
+                        </div>
+
+                        <div class="utility-row">
+                            <button type="button" class="util-pill" :class="{ active: player.playbackRate !== 1 }"
+                                @click="openSpeedPicker">
+                                <ion-icon :icon="speedometerOutline" />
+                                <span>{{ player.playbackRate }}x</span>
+                            </button>
+
+                            <button type="button" class="util-pill" :class="{ active: player.sleepTimerMode !== 'off' }"
+                                @click="openSleepTimerPicker">
+                                <ion-icon :icon="moonOutline" />
+                                <span>{{ sleepTimerLabel }}</span>
+                            </button>
+
+                            <button type="button" class="util-pill" @click="isQueueOpen = true">
+                                <ion-icon :icon="listOutline" />
+                                <span>Queue</span>
+                            </button>
+
+                            <button type="button" class="util-pill" @click="openAddToPlaylist">
+                                <ion-icon :icon="addCircleOutline" />
+                                <span>Save</span>
+                            </button>
+
+                            <button type="button" class="util-pill" @click="handleShareSong">
+                                <ion-icon :icon="shareSocialOutline" />
+                                <span>Share</span>
+                            </button>
+                        </div>
+
+                        <div class="desktop-volume desktop-only-flex">
+                            <button type="button" class="icon-btn"
+                                :aria-label="player.isMuted || player.volume === 0 ? 'Unmute' : 'Mute'"
+                                @click="player.toggleMute()">
+                                <ion-icon :icon="volumeIcon" />
+                            </button>
+                            <input type="range" class="lg-range np-range" aria-label="Volume" :min="0" :max="1"
+                                :step="0.01" :value="effectiveVolume"
+                                :style="{ '--pct': `${Math.round(effectiveVolume * 100)}%` }" @input="onVolumeInput" />
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <div class="lyrics-head">
+                            <div class="track-text">
+                                <h2 class="lyrics-title">{{ player.currentSong.title }}</h2>
+                                <p class="lyrics-artist">{{ player.currentSong.artist }}</p>
+                            </div>
+
+                            <button type="button" class="icon-btn icon-btn--tinted"
+                                :class="{ 'icon-btn--danger': isCurrentLiked }"
+                                :aria-label="isCurrentLiked ? 'Unlike song' : 'Like song'"
+                                @click="handleToggleCurrentLike">
+                                <ion-icon :icon="isCurrentLiked ? heart : heartOutline" />
+                            </button>
+                        </div>
+
+                        <div class="lyrics-body">
+                            <LyricsView :song-id="player.currentSong.id" :lyrics="currentSavedLyrics"
+                                :preview-lyrics="previewLyrics" :current-time="displayTime"
+                                :is-loading="isLoadingLyrics" :is-fetching-online="isFetchingOnline"
+                                :is-saving="isSavingLyrics" :error-message="lyricsError" :info-message="lyricsInfo"
+                                :can-edit="canEditLyrics" :offset-ms="localOffsetMs" @seek="player.seek"
+                                @fetch-online="handleFetchOnlineLyrics" @open-editor="isLyricsEditorOpen = true"
+                                @adjust-offset="handleAdjustOffset" @save-preview="handleSavePreview"
+                                @discard-preview="discardPreview" />
+                        </div>
+
+                        <div class="lyrics-footer">
+                            <input type="range" class="lg-range np-range" aria-label="Seek audio position" :min="0"
+                                :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime"
+                                :disabled="sliderMax <= 0" :style="{ '--pct': `${displayPercent}%` }"
+                                @input="onSeekInput" @change="onSeekCommit" @pointerup="commitIfSeeking"
+                                @touchend="commitIfSeeking" @pointercancel="cancelSeeking" @blur="cancelSeeking" />
+                            <div class="time-row">
+                                <span>{{ formatTime(displayTime) }}</span>
+                                <span>{{ formatTime(sliderMax) }}</span>
+                            </div>
+                            <div class="lyrics-transport">
+                                <button type="button" class="icon-btn skip-btn" aria-label="Previous song"
+                                    @click="player.prev()">
+                                    <ion-icon :icon="playSkipBack" />
+                                </button>
+                                <button type="button" class="main-play-btn main-play-btn--sm" aria-label="Play or pause"
+                                    @click="player.togglePlay()">
+                                    <ion-icon :icon="player.isPlaying ? pause : play" />
+                                </button>
+                                <button type="button" class="icon-btn skip-btn" aria-label="Next song"
+                                    @click="player.next()">
+                                    <ion-icon :icon="playSkipForward" />
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </section>
+            </main>
+        </div>
     </ion-modal>
 
     <QueueModal :is-open="isQueueOpen" @close="isQueueOpen = false" />
@@ -141,18 +218,16 @@
     <LyricsEditorModal v-if="player.currentSong" :is-open="isLyricsEditorOpen" :song="player.currentSong"
         :existing-lyrics="currentSavedLyrics" :initial-text="editorInitialText" @close="isLyricsEditorOpen = false"
         @saved="handleLyricsSaved" @deleted="handleLyricsDeleted" />
+
+    <AddToPlaylistModal :is-open="isAddToPlaylistOpen" :song="player.currentSong"
+        @close="isAddToPlaylistOpen = false" />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from "vue";
+import { useRouter } from "vue-router";
 import {
     IonModal,
-    IonHeader,
-    IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonButton,
-    IonContent,
     IonIcon,
     actionSheetController,
     toastController,
@@ -160,6 +235,7 @@ import {
 } from "@ionic/vue";
 import {
     chevronDown,
+    ellipsisHorizontal,
     musicalNotes,
     play,
     pause,
@@ -168,11 +244,19 @@ import {
     shuffle,
     repeat,
     listOutline,
-    readerOutline,
-    speedometerOutline,
     moonOutline,
+    heart,
+    heartOutline,
+    addCircleOutline,
+    shareSocialOutline,
+    speedometerOutline,
+    volumeHigh,
+    volumeMedium,
+    volumeLow,
+    volumeMute,
 } from "ionicons/icons";
 import { useAuthStore } from "../stores/auth";
+import { useLibraryStore } from "../stores/library";
 import { PLAYBACK_RATES, usePlayerStore } from "../stores/player";
 import type { FetchedLyricsResult, SongLyrics } from "../types/lyrics";
 import {
@@ -182,25 +266,36 @@ import {
 } from "../services/lyrics";
 import { clampOffsetMs, parseLrc } from "../utils/lrc";
 import { formatTime } from "../utils/format";
+import {
+    DEFAULT_COVER_PALETTE,
+    extractCoverPalette,
+    type CoverPalette,
+} from "../utils/color";
 import QueueModal from "./QueueModal.vue";
 import LyricsView from "./LyricsView.vue";
 import LyricsEditorModal from "./LyricsEditorModal.vue";
+import AddToPlaylistModal from "./AddToPlaylistModal.vue";
 
 const props = defineProps<{
     isOpen: boolean;
+    initialView?: "artwork" | "lyrics";
 }>();
 
 const emit = defineEmits<{
     (e: "close"): void;
 }>();
 
+const router = useRouter();
 const authStore = useAuthStore();
+const libraryStore = useLibraryStore();
 const player = usePlayerStore();
 
 const isSeeking = ref(false);
 const seekPreview = ref(0);
 const hasCoverError = ref(false);
 const isQueueOpen = ref(false);
+const isAddToPlaylistOpen = ref(false);
+const coverPalette = ref<CoverPalette>(DEFAULT_COVER_PALETTE);
 
 // Lyrics state
 const showLyrics = ref(false);
@@ -228,15 +323,28 @@ const displayPercent = computed(() => {
     return Math.min(100, Math.max(0, (displayTime.value / sliderMax.value) * 100));
 });
 
+const effectiveVolume = computed(() => (player.isMuted ? 0 : player.volume));
+
+const volumeIcon = computed(() => {
+    if (effectiveVolume.value <= 0) return volumeMute;
+    if (effectiveVolume.value < 0.35) return volumeLow;
+    if (effectiveVolume.value < 0.7) return volumeMedium;
+    return volumeHigh;
+});
+
 const sleepTimerLabel = computed(() => {
     if (player.sleepTimerMode === "timer") {
         return formatTime(player.sleepTimerRemainingSec);
     }
     if (player.sleepTimerMode === "end-of-track") {
-        return "End of track";
+        return "End";
     }
     return "Sleep";
 });
+
+const isCurrentLiked = computed(() =>
+    player.currentSong ? libraryStore.isLiked(player.currentSong.id) : false,
+);
 
 const canEditLyrics = computed(() => {
     const song = player.currentSong;
@@ -395,7 +503,6 @@ function handleAdjustOffset(deltaMs: number) {
     const nextOffset = clampOffsetMs(localOffsetMs.value + deltaMs);
     localOffsetMs.value = nextOffset;
 
-    // Persist automatically when owner tweaks saved lyrics (debounced)
     const song = player.currentSong;
     const saved = currentSavedLyrics.value;
     if (!song || !saved || previewLyrics.value || !canEditLyrics.value) return;
@@ -440,59 +547,125 @@ async function handleLyricsDeleted(songId: string) {
     await showToast("Lyrics removed.", "success");
 }
 
-watch(
-    () => player.currentSong?.coverUrl,
-    () => {
-        hasCoverError.value = false;
-    },
-);
+async function handleToggleCurrentLike() {
+    const song = player.currentSong;
+    if (!song) return;
 
-watch(
-    () => player.currentSong?.id,
-    (id) => {
-        isSeeking.value = false;
-        seekPreview.value = 0;
-        resetTransientLyricsState();
-        if (!id) {
-            isQueueOpen.value = false;
-            isLyricsEditorOpen.value = false;
-            showLyrics.value = false;
+    if (!authStore.isAuthenticated) {
+        emit("close");
+        await showToast("Please log in to like songs.", "danger");
+        await router.push({ name: "login", query: { redirect: "/" } });
+        return;
+    }
+
+    try {
+        const nowLiked = await libraryStore.toggleLike(song.id);
+        await showToast(
+            nowLiked ? "Added to Liked Songs." : "Removed from Liked Songs.",
+            "success",
+        );
+    } catch (err) {
+        await showToast(
+            err instanceof Error ? err.message : "Failed to update like status.",
+            "danger",
+        );
+    }
+}
+
+async function openAddToPlaylist() {
+    if (!player.currentSong) return;
+
+    if (!authStore.isAuthenticated) {
+        emit("close");
+        await showToast("Please log in to use playlists.", "danger");
+        await router.push({ name: "login", query: { redirect: "/" } });
+        return;
+    }
+
+    isAddToPlaylistOpen.value = true;
+}
+
+async function handleShareSong() {
+    const song = player.currentSong;
+    if (!song) return;
+
+    const shareText = `${song.title} — ${song.artist}`;
+    const shareUrl = window.location.origin;
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+            await navigator.share({
+                title: song.title,
+                text: shareText,
+                url: shareUrl,
+            });
             return;
+        } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") {
+                return;
+            }
         }
-        if (props.isOpen && showLyrics.value) {
-            void ensureLyricsLoaded(id);
-        }
-    },
-);
+    }
 
-watch(
-    () => [props.isOpen, showLyrics.value] as const,
-    ([open, lyricsVisible]) => {
-        const id = player.currentSong?.id;
-        if (open && lyricsVisible && id) {
-            void ensureLyricsLoaded(id);
-        }
-    },
-);
-
-function onSeekInput(event: Event) {
-    const value = Number((event.target as HTMLInputElement).value);
-    if (Number.isFinite(value)) {
-        isSeeking.value = true;
-        seekPreview.value = value;
+    try {
+        await navigator.clipboard.writeText(`${shareText} (${shareUrl})`);
+        await showToast("Track info copied to clipboard.", "success");
+    } catch {
+        await showToast("Could not share track.", "danger");
     }
 }
 
-function onSeekCommit(event: Event) {
-    const value = Number((event.target as HTMLInputElement).value);
-    isSeeking.value = false;
-    if (Number.isFinite(value)) {
-        player.seek(value);
-    }
-}
+async function openMoreMenu() {
+    const buttons: ActionSheetButton[] = [
+        {
+            text: `Playback speed (${player.playbackRate}x)`,
+            icon: speedometerOutline,
+            handler: () => {
+                void openSpeedPicker();
+            },
+        },
+        {
+            text:
+                player.sleepTimerMode !== "off"
+                    ? `Sleep timer (${sleepTimerLabel.value})`
+                    : "Sleep timer",
+            icon: moonOutline,
+            handler: () => {
+                void openSleepTimerPicker();
+            },
+        },
+        {
+            text: "Open queue",
+            icon: listOutline,
+            handler: () => {
+                isQueueOpen.value = true;
+            },
+        },
+        {
+            text: "Add to playlist",
+            icon: addCircleOutline,
+            handler: () => {
+                void openAddToPlaylist();
+            },
+        },
+        {
+            text: "Share song",
+            icon: shareSocialOutline,
+            handler: () => {
+                void handleShareSong();
+            },
+        },
+        {
+            text: "Cancel",
+            role: "cancel",
+        },
+    ];
 
-function cancelSeeking() {
-    isSeeking.value = false;
+    const sheet = await actionSheetController.create({
+        header: player.currentSong?.title ?? "Options",
+        buttons,
+    });
+    await sheet.present();
 }
 
 async function openSpeedPicker() {
@@ -546,151 +719,317 @@ async function openSleepTimerPicker() {
     await sheet.present();
 }
 
+function onSeekInput(event: Event) {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(value)) {
+        isSeeking.value = true;
+        seekPreview.value = value;
+    }
+}
+
+function onSeekCommit(event: Event) {
+    const value = Number((event.target as HTMLInputElement).value);
+    isSeeking.value = false;
+    if (Number.isFinite(value)) {
+        player.seek(value);
+    }
+}
+
+function commitIfSeeking() {
+    if (!isSeeking.value) return;
+    const value = seekPreview.value;
+    isSeeking.value = false;
+    if (Number.isFinite(value)) {
+        player.seek(value);
+    }
+}
+
+function cancelSeeking() {
+    isSeeking.value = false;
+}
+
+function onVolumeInput(event: Event) {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(value)) {
+        player.setVolume(value);
+    }
+}
+
+watch(
+    () => player.currentSong?.coverUrl,
+    async (url) => {
+        hasCoverError.value = false;
+        const palette = await extractCoverPalette(url);
+        if (player.currentSong?.coverUrl === url) {
+            coverPalette.value = palette;
+        }
+    },
+    { immediate: true },
+);
+
+watch(
+    () => [props.isOpen, props.initialView] as const,
+    ([open, initialView]) => {
+        if (!open) return;
+        showLyrics.value = initialView === "lyrics";
+        const id = player.currentSong?.id;
+        if (showLyrics.value && id) {
+            void ensureLyricsLoaded(id);
+        }
+    },
+);
+
+watch(
+    () => player.currentSong?.id,
+    (id) => {
+        isSeeking.value = false;
+        seekPreview.value = 0;
+        resetTransientLyricsState();
+        if (!id) {
+            isQueueOpen.value = false;
+            isLyricsEditorOpen.value = false;
+            isAddToPlaylistOpen.value = false;
+            showLyrics.value = false;
+            return;
+        }
+        if (props.isOpen && showLyrics.value) {
+            void ensureLyricsLoaded(id);
+        }
+    },
+);
+
+watch(showLyrics, (visible) => {
+    const id = player.currentSong?.id;
+    if (props.isOpen && visible && id) {
+        void ensureLyricsLoaded(id);
+    }
+});
+
 onBeforeUnmount(() => {
     clearOffsetSaveTimer();
 });
 </script>
 
 <style scoped>
-.transparent-toolbar {
-    --background: var(--ion-background-color);
-}
-
-.sheet-title {
-    font-size: 15px;
-    font-weight: 600;
-}
-
-.player-shell {
+.np-root {
     position: relative;
-    min-height: 100%;
-    padding: 20px 24px calc(28px + env(safe-area-inset-bottom));
+    height: 100%;
+    width: 100%;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 20px;
+    background: var(--musify-bg);
+    color: var(--musify-text);
     overflow: hidden;
-    max-width: 480px;
-    margin: 0 auto;
 }
 
-.player-shell.lyrics-mode {
-    height: 100%;
-    padding-top: 8px;
+/* Soft single neutral cover wash (no heavy neon orbs) */
+.ambient-wash {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, var(--np-tint, transparent) 0%, transparent 72%),
+        radial-gradient(ellipse 65% 50% at 50% 100%, var(--np-tint, transparent) 0%, transparent 70%);
+    opacity: var(--lg-wash-opacity);
+    pointer-events: none;
+    z-index: 0;
+    transition: background 0.6s ease;
+}
+
+.np-topbar {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
 }
 
-.ambient-bg {
-    position: absolute;
-    inset: -40px;
-    background-size: cover;
-    background-position: center;
-    filter: blur(56px);
-    opacity: 0.24;
-    transform: scale(1.2);
-    pointer-events: none;
-    z-index: 0;
+/* Liquid Glass Segmented Capsule */
+.mode-capsule {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--lg-card);
+    border: 1px solid var(--musify-border);
+    box-shadow:
+        inset 0 1px 0 var(--lg-rim-top),
+        inset 0 -0.5px 0 var(--lg-rim-bottom);
+    backdrop-filter: var(--lg-blur);
+    -webkit-backdrop-filter: var(--lg-blur);
 }
 
-.artwork-wrap,
-.track-header,
-.lyrics-stage,
-.player-error,
-.controls-group {
+.mode-btn {
+    height: 30px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--musify-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mode-btn.active {
+    background: var(--lg-pill);
+    color: var(--musify-text);
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.1),
+        inset 0 1px 0 var(--lg-rim-top);
+}
+
+.np-stage {
     position: relative;
     z-index: 1;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 12px 16px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    overflow-y: auto;
 }
 
-.artwork-wrap {
-    width: min(300px, 76vw);
-    aspect-ratio: 1 / 1;
-    margin: 8px auto 0;
-    border-radius: 18px;
+.np-stage.lyrics-open {
     overflow: hidden;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 
-.artwork-img {
+.artwork-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-top: auto;
+}
+
+.mobile-hide {
+    display: none;
+}
+
+.art-frame {
+    width: min(304px, 80vw);
+    aspect-ratio: 1 / 1;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--musify-surface-hover);
+    box-shadow: var(--lg-shadow);
+}
+
+.art-frame img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
 }
 
-.artwork-fallback {
+.art-fallback {
     width: 100%;
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--ion-color-step-100, rgba(128, 128, 128, 0.16));
-    color: var(--ion-color-medium);
-    font-size: 84px;
+    color: var(--musify-text-muted);
+    font-size: 72px;
 }
 
-.track-header {
-    text-align: center;
+.meta-line {
+    gap: 6px;
+    align-items: center;
+    font-size: 12.5px;
+    color: var(--musify-text-muted);
 }
 
-.compact-header {
-    text-align: left;
-    padding: 0 2px;
+/* Liquid Glass Control & Lyrics Panel */
+.glass-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px 18px 16px;
+    border-radius: 28px;
+    background: var(--lg-bg);
+    border: 1px solid var(--musify-border);
+    box-shadow:
+        var(--lg-shadow),
+        inset 0 1px 0.5px var(--lg-rim-top),
+        inset 0 -0.5px 0 var(--lg-rim-bottom);
+    backdrop-filter: var(--lg-blur);
+    -webkit-backdrop-filter: var(--lg-blur);
+    margin-top: auto;
+    overflow: hidden;
+}
+
+.panel-sheen {
+    position: absolute;
+    inset: 0;
+    background: var(--lg-sheen);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.glass-panel>*:not(.panel-sheen) {
+    position: relative;
+    z-index: 1;
+}
+
+.glass-panel.is-lyrics {
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    padding: 16px;
+    gap: 10px;
+}
+
+.track-header,
+.lyrics-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.track-text {
+    min-width: 0;
+    flex: 1;
 }
 
 .track-title {
     margin: 0;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.25;
+    color: var(--musify-text);
 }
 
-.compact-title {
-    font-size: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.track-subtitle {
-    margin: 6px 0 0;
+.track-artist {
+    margin: 4px 0 0;
     font-size: 14px;
-    color: var(--ion-color-medium);
+    color: var(--musify-text-muted);
 }
 
-.compact-subtitle {
-    margin-top: 2px;
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.lyrics-stage {
-    flex: 1;
-    min-height: 0;
-}
-
-.player-error {
+.np-error {
     margin: 0;
-    font-size: 13px;
-    text-align: center;
-    color: var(--ion-color-danger);
+    font-size: 12.5px;
+    color: var(--musify-danger);
 }
 
-.controls-group {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    flex-shrink: 0;
-}
-
-.seek-section {
+.seek-block {
     width: 100%;
 }
 
-.seek-bar {
+/* Liquid Glass Droplet Slider */
+.lg-range {
     width: 100%;
-    height: 24px;
+    height: 20px;
     margin: 0;
     appearance: none;
     -webkit-appearance: none;
@@ -698,55 +1037,67 @@ onBeforeUnmount(() => {
     cursor: pointer;
 }
 
-.seek-bar:disabled {
-    opacity: 0.5;
+.lg-range:disabled {
+    opacity: 0.4;
     cursor: default;
 }
 
-.seek-bar::-webkit-slider-runnable-track {
+.np-range::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 999px;
     background: linear-gradient(to right,
-            var(--ion-color-primary) var(--progress, 0%),
-            var(--ion-color-step-250, rgba(128, 128, 128, 0.35)) var(--progress, 0%));
+            var(--lg-fill) var(--pct, 0%),
+            var(--lg-track) var(--pct, 0%));
 }
 
-.seek-bar::-webkit-slider-thumb {
+.np-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: var(--ion-color-primary);
+    background: rgba(255, 255, 255, 0.94);
+    border: 0.5px solid rgba(0, 0, 0, 0.14);
+    box-shadow:
+        0 2px 7px rgba(0, 0, 0, 0.25),
+        inset 0 1px 1px #ffffff;
     margin-top: -5px;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
 }
 
-.seek-bar::-moz-range-track {
+.np-range:active::-webkit-slider-thumb {
+    transform: scale(1.38);
+    background: rgba(255, 255, 255, 0.34);
+    backdrop-filter: blur(8px);
+}
+
+.np-range::-moz-range-track {
     height: 4px;
     border-radius: 999px;
-    background: var(--ion-color-step-250, rgba(128, 128, 128, 0.35));
+    background: var(--lg-track);
 }
 
-.seek-bar::-moz-range-progress {
+.np-range::-moz-range-progress {
     height: 4px;
     border-radius: 999px;
-    background: var(--ion-color-primary);
+    background: var(--lg-fill);
 }
 
-.seek-bar::-moz-range-thumb {
+.np-range::-moz-range-thumb {
     width: 14px;
     height: 14px;
-    border: none;
     border-radius: 50%;
-    background: var(--ion-color-primary);
+    background: rgba(255, 255, 255, 0.94);
+    border: 0.5px solid rgba(0, 0, 0, 0.14);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.25);
 }
 
 .time-row {
     display: flex;
     justify-content: space-between;
     margin-top: 2px;
-    font-size: 12px;
-    color: var(--ion-color-medium);
+    font-size: 11.5px;
+    color: var(--musify-text-muted);
     font-variant-numeric: tabular-nums;
 }
 
@@ -754,38 +1105,65 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 4px;
+    padding: 0 6px;
 }
 
-.skip-icon {
+.skip-btn ion-icon {
+    font-size: 24px;
+    color: var(--musify-text);
+}
+
+.main-play-btn {
+    width: 58px;
+    height: 58px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--musify-text);
+    color: var(--musify-contrast-ink);
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.main-play-btn ion-icon {
     font-size: 26px;
 }
 
-.play-circle {
-    width: 64px;
-    height: 64px;
-    --padding-start: 0;
-    --padding-end: 0;
+.main-play-btn:hover {
+    transform: scale(1.04);
 }
 
-.play-icon {
-    font-size: 30px;
+.main-play-btn:active {
+    transform: scale(0.92);
+}
+
+.main-play-btn--sm {
+    width: 46px;
+    height: 46px;
+}
+
+.main-play-btn--sm ion-icon {
+    font-size: 21px;
 }
 
 .repeat-btn {
     position: relative;
 }
 
-.repeat-one-badge {
+.repeat-one {
     position: absolute;
     top: 4px;
     right: 4px;
-    min-width: 14px;
-    height: 14px;
+    min-width: 13px;
+    height: 13px;
     border-radius: 999px;
-    background: var(--ion-color-primary);
-    color: var(--ion-color-primary-contrast);
-    font-size: 9px;
+    background: var(--musify-text);
+    color: var(--musify-contrast-ink);
+    font-size: 8.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -793,10 +1171,160 @@ onBeforeUnmount(() => {
     pointer-events: none;
 }
 
-.extra-row {
+.utility-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-top: 2px;
+}
+
+.utility-row::-webkit-scrollbar {
+    display: none;
+}
+
+.util-pill {
+    height: 31px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--musify-border);
+    background: var(--musify-surface-hover);
+    color: var(--musify-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.util-pill ion-icon {
+    font-size: 14px;
+}
+
+.util-pill:hover {
+    color: var(--musify-text);
+}
+
+.util-pill.active {
+    color: var(--musify-text);
+    background: var(--musify-accent-soft);
+    border-color: var(--musify-border-strong);
+}
+
+/* Remove nested box background inside LyricsView */
+.lyrics-body {
+    --ion-color-step-50: transparent;
+    --ion-background-color: transparent;
+    --ion-border-color: var(--musify-border);
+    flex: 1;
+    min-height: 0;
+}
+
+.lyrics-head {
+    flex-shrink: 0;
+}
+
+.lyrics-title {
+    margin: 0;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--musify-text);
+}
+
+.lyrics-artist {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--musify-text-muted);
+}
+
+.lyrics-footer {
+    flex-shrink: 0;
+    padding-top: 4px;
+}
+
+.lyrics-transport {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 20px;
+    gap: 24px;
+    margin-top: 4px;
+}
+
+.desktop-only-flex {
+    display: none;
+}
+
+/* Desktop Minimal Split Stage */
+@media (min-width: 960px) {
+    .mobile-album {
+        display: none;
+    }
+
+    .desktop-only-flex {
+        display: flex;
+    }
+
+    .np-topbar {
+        padding: 18px 28px 8px;
+    }
+
+    .np-stage {
+        padding: 16px 36px 36px;
+        display: grid;
+        grid-template-columns: minmax(300px, 410px) minmax(380px, 1fr);
+        align-items: center;
+        gap: 36px;
+        overflow: hidden;
+    }
+
+    .artwork-col {
+        display: flex !important;
+        margin-top: 0;
+        justify-content: center;
+    }
+
+    .art-frame {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 24px;
+    }
+
+    .glass-panel {
+        margin-top: 0;
+        padding: 32px;
+        border-radius: 30px;
+        gap: 22px;
+    }
+
+    .glass-panel.is-lyrics {
+        height: min(610px, calc(100vh - 140px));
+        padding: 24px 28px;
+    }
+
+    .track-title {
+        font-size: 26px;
+    }
+
+    .track-artist {
+        font-size: 15px;
+    }
+
+    .utility-row {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+
+    .desktop-volume {
+        align-items: center;
+        gap: 10px;
+        padding-top: 2px;
+        max-width: 240px;
+    }
 }
 </style>

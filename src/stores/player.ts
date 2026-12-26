@@ -26,6 +26,24 @@ export const usePlayerStore = defineStore("player", () => {
   const repeatMode = ref<RepeatMode>("off");
   const playbackRate = ref<number>(1);
   const errorMessage = ref("");
+  const VOLUME_STORAGE_KEY = "musify_volume";
+  let initialVolume = 1;
+  try {
+    const saved = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (saved !== null) {
+      const parsed = Number.parseFloat(saved);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
+        initialVolume = parsed;
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  const volume = ref<number>(initialVolume);
+  const isMuted = ref<boolean>(initialVolume === 0);
+  audio.volume = volume.value;
+  audio.muted = isMuted.value;
 
   // Sleep timer state
   const sleepTimerMode = ref<SleepTimerMode>("off");
@@ -494,6 +512,32 @@ export const usePlayerStore = defineStore("player", () => {
       repeatMode.value = "off";
     }
   }
+  function setVolume(nextVolume: number) {
+    if (!Number.isFinite(nextVolume)) return;
+    const clamped = Math.min(1, Math.max(0, nextVolume));
+    volume.value = clamped;
+    audio.volume = clamped;
+    isMuted.value = clamped === 0;
+    audio.muted = isMuted.value;
+    try {
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  function toggleMute() {
+    if (isMuted.value || volume.value === 0) {
+      const restore = volume.value > 0 ? volume.value : 0.7;
+      volume.value = restore;
+      audio.volume = restore;
+      isMuted.value = false;
+      audio.muted = false;
+    } else {
+      isMuted.value = true;
+      audio.muted = true;
+    }
+  }
 
   function updateSongInQueue(updated: Song) {
     const idx = queue.value.findIndex((item) => item.id === updated.id);
@@ -554,6 +598,8 @@ export const usePlayerStore = defineStore("player", () => {
     errorMessage,
     currentSong,
     progressPercent,
+    volume,
+    isMuted,
     playSong,
     playNext,
     addToQueue,
@@ -572,5 +618,7 @@ export const usePlayerStore = defineStore("player", () => {
     cycleRepeat,
     updateSongInQueue,
     removeSongFromQueue,
+    setVolume,
+    toggleMute,
   };
 });

@@ -11,6 +11,7 @@ import "@ionic/vue/css/padding.css";
 import "@ionic/vue/css/flex-utils.css";
 import "@ionic/vue/css/text-alignment.css";
 import "@ionic/vue/css/palettes/dark.system.css";
+import "./styles.css";
 
 const app = createApp(App).use(IonicVue).use(createPinia()).use(router);
 

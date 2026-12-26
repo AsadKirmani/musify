@@ -3,30 +3,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Assumed Data Model — Collection: songs/{songId}
-    // - title: string (required, 1..150)
-    // - artist: string (required, 1..150)
-    // - album: string (required, 0..150)
-    // - year: string (optional, <= 10)
-    // - trackNumber: number (optional, 0..9999)
-    // - durationSeconds: number (required, 0..86400)
-    // - audioUrl: string (required, https://, <= 1000)
-    // - audioPublicId: string (required, 1..300)
-    // - coverUrl: string (optional, https://, <= 1000)
-    // - coverPublicId: string (optional, <= 300)
-    // - ownerId: string (required, auth.uid, immutable)
-    // - createdAt: timestamp (required, server time on create, immutable)
-    //
     // Assumed Data Model — Collection: lyrics/{songId}
+    // Assumed Data Model — Subcollection: users/{userId}/likes/{songId}
     // - songId: string (required, matches document ID, 1..200)
-    // - ownerId: string (required, auth.uid & matches parent song ownerId, immutable)
-    // - syncedLyrics: string (optional, <= 100000)
-    // - plainLyrics: string (optional, <= 100000)
-    // - source: string (required, 'manual' | 'lrclib')
-    // - offsetMs: number (optional, -60000..60000)
+    // - createdAt: timestamp (required, server time)
+    //
+    // Assumed Data Model — Subcollection: users/{userId}/playlists/{playlistId}
+    // - name: string (required, 1..100)
+    // - description: string (optional, <= 300)
+    // - songIds: list (required, <= 500)
+    // - ownerId: string (required, matches userId, immutable)
+    // - createdAt: timestamp (required, server time on create, immutable)
     // - updatedAt: timestamp (required, server time)
 
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isValidHttpsUrl(url) {
@@ -90,6 +85,35 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidLike(data, expectedSongId) {
+      let allowedKeys = ['songId', 'createdAt'];
+
+      return data.keys().hasAll(allowedKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.songId is string && data.songId == expectedSongId
+        && data.songId.size() > 0 && data.songId.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlaylist(data, expectedOwnerId) {
+      let allowedKeys = [
+        'name', 'description', 'songIds', 'ownerId', 'createdAt', 'updatedAt'
+      ];
+      let requiredKeys = [
+        'name', 'songIds', 'ownerId', 'createdAt', 'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && isValidOptionalString(data, 'description', 300)
+        && data.songIds is list && data.songIds.size() <= 500
+        && data.ownerId is string && data.ownerId == expectedOwnerId
+        && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isSongOwner(songId) {
       return isAuthenticated()
         && exists(/databases/$(database)/documents/songs/$(songId))
@@ -132,6 +156,36 @@ service cloud.firestore {
 
       allow delete: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/likes/{songId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && exists(/databases/$(database)/documents/songs/$(songId))
+        && isValidLike(request.resource.data, songId)
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/playlists/{playlistId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && isValidPlaylist(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidPlaylist(request.resource.data, userId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(userId);
     }
 
     match /{document=**} {
