@@ -3,6 +3,9 @@ import { defineStore } from "pinia";
 import type { Song } from "../types/song";
 
 export type RepeatMode = "off" | "all" | "one";
+export type SleepTimerMode = "off" | "timer" | "end-of-track";
+
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 const hasMediaSession =
   typeof navigator !== "undefined" && "mediaSession" in navigator;
@@ -11,16 +14,26 @@ export const usePlayerStore = defineStore("player", () => {
   const audio = new Audio();
   audio.preload = "metadata";
 
+  // Queue and track state
   const queue = ref<Song[]>([]);
   const currentIndex = ref(-1);
 
+  // Playback state
   const isPlaying = ref(false);
   const currentTime = ref(0);
   const duration = ref(0);
   const isShuffle = ref(false);
   const repeatMode = ref<RepeatMode>("off");
+  const playbackRate = ref<number>(1);
   const errorMessage = ref("");
 
+  // Sleep timer state
+  const sleepTimerMode = ref<SleepTimerMode>("off");
+  const sleepTimerRemainingSec = ref(0);
+  let sleepTimerEndAt: number | null = null;
+  let sleepTimerInterval: number | null = null;
+
+  // Derived values
   const currentSong = computed<Song | null>(() => {
     return queue.value[currentIndex.value] ?? null;
   });
@@ -31,6 +44,49 @@ export const usePlayerStore = defineStore("player", () => {
     }
     return Math.min(100, (currentTime.value / duration.value) * 100);
   });
+
+  function clearSleepTimer() {
+    if (sleepTimerInterval !== null) {
+      window.clearInterval(sleepTimerInterval);
+      sleepTimerInterval = null;
+    }
+    sleepTimerEndAt = null;
+    sleepTimerMode.value = "off";
+    sleepTimerRemainingSec.value = 0;
+  }
+
+  function setSleepTimerMinutes(minutes: number) {
+    clearSleepTimer();
+    if (!Number.isFinite(minutes) || minutes <= 0) return;
+
+    const totalMs = minutes * 60_000;
+    sleepTimerMode.value = "timer";
+    sleepTimerEndAt = Date.now() + totalMs;
+    sleepTimerRemainingSec.value = Math.round(totalMs / 1000);
+
+    sleepTimerInterval = window.setInterval(() => {
+      if (sleepTimerEndAt === null) {
+        clearSleepTimer();
+        return;
+      }
+
+      const remaining = Math.max(
+        0,
+        Math.ceil((sleepTimerEndAt - Date.now()) / 1000),
+      );
+      sleepTimerRemainingSec.value = remaining;
+
+      if (remaining <= 0) {
+        audio.pause();
+        clearSleepTimer();
+      }
+    }, 1000);
+  }
+
+  function setSleepTimerEndOfTrack() {
+    clearSleepTimer();
+    sleepTimerMode.value = "end-of-track";
+  }
 
   function syncMediaSessionMetadata() {
     if (!hasMediaSession) return;
@@ -50,6 +106,7 @@ export const usePlayerStore = defineStore("player", () => {
           : [],
       });
     } catch {
+      // Safely ignore unsupported artwork/metadata quirks
     }
   }
 
@@ -83,6 +140,7 @@ export const usePlayerStore = defineStore("player", () => {
         position: Math.min(Math.max(audio.currentTime, 0), audio.duration),
       });
     } catch {
+      // Some older browsers may throw on setPositionState
     }
   }
 
@@ -96,6 +154,7 @@ export const usePlayerStore = defineStore("player", () => {
     duration.value = track.durationSeconds > 0 ? track.durationSeconds : 0;
 
     audio.src = track.audioUrl;
+    audio.playbackRate = playbackRate.value;
     syncMediaSessionMetadata();
     syncMediaSessionPosition();
 
@@ -128,6 +187,16 @@ export const usePlayerStore = defineStore("player", () => {
 
   async function handleTrackEnded() {
     if (queue.value.length === 0) return;
+
+    if (sleepTimerMode.value === "end-of-track") {
+      clearSleepTimer();
+      isPlaying.value = false;
+      audio.currentTime = 0;
+      currentTime.value = 0;
+      syncMediaSessionPlaybackState();
+      syncMediaSessionPosition();
+      return;
+    }
 
     if (repeatMode.value === "one") {
       seek(0);
@@ -162,6 +231,7 @@ export const usePlayerStore = defineStore("player", () => {
     syncMediaSessionPosition();
   }
 
+  // Audio events (single source of truth)
   audio.addEventListener("play", () => {
     isPlaying.value = true;
     syncMediaSessionPlaybackState();
@@ -203,6 +273,7 @@ export const usePlayerStore = defineStore("player", () => {
     syncMediaSessionPlaybackState();
   });
 
+  // Lockscreen & Bluetooth Media Session action handlers
   if (hasMediaSession) {
     const safeRegister = (
       action: MediaSessionAction,
@@ -211,7 +282,7 @@ export const usePlayerStore = defineStore("player", () => {
       try {
         navigator.mediaSession.setActionHandler(action, handler);
       } catch {
-  
+        // Action not supported by this browser
       }
     };
 
@@ -264,6 +335,90 @@ export const usePlayerStore = defineStore("player", () => {
     await loadTrack(foundIndex, true);
   }
 
+  function playNext(song: Song): "playing" | "current" | "queued" {
+    if (queue.value.length === 0 || currentIndex.value === -1) {
+      queue.value = [song];
+      void loadTrack(0, true);
+      return "playing";
+    }
+
+    if (currentSong.value?.id === song.id) {
+      return "current";
+    }
+
+    const existingIdx = queue.value.findIndex((item) => item.id === song.id);
+    if (existingIdx !== -1) {
+      queue.value.splice(existingIdx, 1);
+      if (existingIdx < currentIndex.value) {
+        currentIndex.value -= 1;
+      }
+    }
+
+    queue.value.splice(currentIndex.value + 1, 0, song);
+    return "queued";
+  }
+
+  function addToQueue(song: Song): "playing" | "exists" | "added" {
+    if (queue.value.length === 0 || currentIndex.value === -1) {
+      queue.value = [song];
+      void loadTrack(0, true);
+      return "playing";
+    }
+
+    if (queue.value.some((item) => item.id === song.id)) {
+      return "exists";
+    }
+
+    queue.value.push(song);
+    return "added";
+  }
+
+  async function jumpToQueueIndex(index: number) {
+    if (index < 0 || index >= queue.value.length) return;
+    if (index === currentIndex.value) {
+      await togglePlay();
+      return;
+    }
+    await loadTrack(index, true);
+  }
+
+  function moveQueueItem(fromIndex: number, toIndex: number) {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= queue.value.length ||
+      toIndex >= queue.value.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+
+    const [moved] = queue.value.splice(fromIndex, 1);
+    if (!moved) return;
+    queue.value.splice(toIndex, 0, moved);
+
+    if (currentIndex.value === fromIndex) {
+      currentIndex.value = toIndex;
+    } else if (
+      fromIndex < currentIndex.value &&
+      toIndex >= currentIndex.value
+    ) {
+      currentIndex.value -= 1;
+    } else if (
+      fromIndex > currentIndex.value &&
+      toIndex <= currentIndex.value
+    ) {
+      currentIndex.value += 1;
+    }
+  }
+
+  function clearUpcoming() {
+    const active = currentSong.value;
+    if (!active) return;
+    queue.value = [active];
+    currentIndex.value = 0;
+  }
+
   async function togglePlay() {
     if (!currentSong.value) return;
 
@@ -291,6 +446,13 @@ export const usePlayerStore = defineStore("player", () => {
     const clamped = Math.min(Math.max(seconds, 0), audio.duration);
     audio.currentTime = clamped;
     currentTime.value = clamped;
+    syncMediaSessionPosition();
+  }
+
+  function setPlaybackRate(rate: number) {
+    if (!Number.isFinite(rate) || rate < 0.5 || rate > 2) return;
+    playbackRate.value = rate;
+    audio.playbackRate = rate;
     syncMediaSessionPosition();
   }
 
@@ -354,6 +516,7 @@ export const usePlayerStore = defineStore("player", () => {
       queue.value.splice(idx, 1);
 
       if (queue.value.length === 0) {
+        clearSleepTimer();
         currentIndex.value = -1;
         currentTime.value = 0;
         duration.value = 0;
@@ -385,14 +548,26 @@ export const usePlayerStore = defineStore("player", () => {
     duration,
     isShuffle,
     repeatMode,
+    playbackRate,
+    sleepTimerMode,
+    sleepTimerRemainingSec,
     errorMessage,
     currentSong,
     progressPercent,
     playSong,
+    playNext,
+    addToQueue,
+    jumpToQueueIndex,
+    moveQueueItem,
+    clearUpcoming,
     togglePlay,
     next,
     prev,
     seek,
+    setPlaybackRate,
+    setSleepTimerMinutes,
+    setSleepTimerEndOfTrack,
+    clearSleepTimer,
     toggleShuffle,
     cycleRepeat,
     updateSongInQueue,

@@ -18,7 +18,7 @@
       {{ song.durationSeconds > 0 ? formatTime(song.durationSeconds) : '--:--' }}
     </ion-note>
 
-    <ion-button v-if="canManage" slot="end" fill="clear" size="small" color="medium" aria-label="Song options"
+    <ion-button slot="end" fill="clear" size="small" color="medium" aria-label="Song options"
       @click.stop="emit('manage', song)">
       <ion-icon slot="icon-only" :icon="ellipsisVertical" />
     </ion-button>
@@ -43,7 +43,6 @@ const props = defineProps<{
   song: Song
   isActive: boolean
   isPlaying: boolean
-  canManage?: boolean
 }>()
 
 const emit = defineEmits<{

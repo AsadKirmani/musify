@@ -45,8 +45,8 @@
 
       <ion-list v-else-if="filteredSongs.length > 0">
         <SongItem v-for="song in filteredSongs" :key="song.id" :song="song"
-          :is-active="player.currentSong?.id === song.id" :is-playing="player.isPlaying"
-          :can-manage="canManageSong(song)" @select="handleSelect" @manage="openSongActions" />
+          :is-active="player.currentSong?.id === song.id" :is-playing="player.isPlaying" @select="handleSelect"
+          @manage="openSongActions" />
       </ion-list>
 
       <ion-item v-else lines="none">
@@ -83,8 +83,15 @@ import {
   alertController,
   toastController,
   onIonViewWillEnter,
+  type ActionSheetButton
 } from '@ionic/vue'
-import { createOutline, trashOutline, closeOutline } from 'ionicons/icons'
+import {
+  createOutline,
+  trashOutline,
+  closeOutline,
+  playForwardOutline,
+  addCircleOutline,
+} from "ionicons/icons";
 import { useAuthStore } from '../stores/auth'
 import { usePlayerStore } from '../stores/player'
 import { usePwaInstall } from '../composables/usePwaInstall'
@@ -123,7 +130,7 @@ function canManageSong(song: Song): boolean {
   )
 }
 
-async function showToast(message: string, color: 'success' | 'danger') {
+async function showToast(message: string, color: 'success' | 'danger' | 'medium') {
   const toast = await toastController.create({
     message,
     duration: 2400,
@@ -159,9 +166,39 @@ function handleSelect(song: Song) {
 }
 
 async function openSongActions(song: Song) {
-  const sheet = await actionSheetController.create({
-    header: song.title,
-    buttons: [
+  const buttons: ActionSheetButton[] = [
+    {
+      text: 'Play next',
+      icon: playForwardOutline,
+      handler: () => {
+        const result = player.playNext(song)
+        if (result === 'current') {
+          void showToast('This song is already playing.', 'medium')
+        } else if (result === 'playing') {
+          void showToast(`Playing "${song.title}".`, 'success')
+        } else {
+          void showToast(`"${song.title}" will play next.`, 'success')
+        }
+      },
+    },
+    {
+      text: 'Add to queue',
+      icon: addCircleOutline,
+      handler: () => {
+        const result = player.addToQueue(song)
+        if (result === 'exists') {
+          void showToast('This song is already in the queue.', 'medium')
+        } else if (result === 'playing') {
+          void showToast(`Playing "${song.title}".`, 'success')
+        } else {
+          void showToast(`Added "${song.title}" to queue.`, 'success')
+        }
+      },
+    },
+  ]
+
+  if (canManageSong(song)) {
+    buttons.push(
       {
         text: 'Edit details',
         icon: createOutline,
@@ -176,13 +213,19 @@ async function openSongActions(song: Song) {
         handler: () => {
           void confirmDelete(song)
         },
-      },
-      {
-        text: 'Cancel',
-        role: 'cancel',
-        icon: closeOutline,
-      },
-    ],
+      }
+    )
+  }
+
+  buttons.push({
+    text: 'Cancel',
+    role: 'cancel',
+    icon: closeOutline,
+  })
+
+  const sheet = await actionSheetController.create({
+    header: song.title,
+    buttons,
   })
   await sheet.present()
 }

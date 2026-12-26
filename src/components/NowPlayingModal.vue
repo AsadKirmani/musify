@@ -8,6 +8,11 @@
                     </ion-button>
                 </ion-buttons>
                 <ion-title class="sheet-title">Now Playing</ion-title>
+                <ion-buttons slot="end">
+                    <ion-button aria-label="Open queue" @click="isQueueOpen = true">
+                        <ion-icon slot="icon-only" :icon="listOutline" />
+                    </ion-button>
+                </ion-buttons>
             </ion-toolbar>
         </ion-header>
 
@@ -38,53 +43,73 @@
                     {{ player.errorMessage }}
                 </p>
 
-                <div class="seek-section" @touchstart.stop @pointerdown.stop>
-                    <input type="range" class="seek-bar" aria-label="Seek audio position" :min="0"
-                        :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime" :disabled="sliderMax <= 0"
-                        :style="{ '--progress': `${displayPercent}%` }" @input="onSeekInput" @change="onSeekCommit"
-                        @pointercancel="cancelSeeking" @blur="cancelSeeking" />
+                <div class="controls-group">
+                    <div class="seek-section" @touchstart.stop @pointerdown.stop>
+                        <input type="range" class="seek-bar" aria-label="Seek audio position" :min="0"
+                            :max="sliderMax > 0 ? sliderMax : 1" :step="0.1" :value="displayTime"
+                            :disabled="sliderMax <= 0" :style="{ '--progress': `${displayPercent}%` }"
+                            @input="onSeekInput" @change="onSeekCommit" @pointercancel="cancelSeeking"
+                            @blur="cancelSeeking" />
 
-                    <div class="time-row">
-                        <span>{{ formatTime(displayTime) }}</span>
-                        <span>{{ formatTime(sliderMax) }}</span>
+                        <div class="time-row">
+                            <span>{{ formatTime(displayTime) }}</span>
+                            <span>{{ formatTime(sliderMax) }}</span>
+                        </div>
                     </div>
-                </div>
 
-                <div class="transport-row">
-                    <ion-button fill="clear" :color="player.isShuffle ? 'primary' : 'medium'"
-                        aria-label="Toggle shuffle" @click="player.toggleShuffle()">
-                        <ion-icon slot="icon-only" :icon="shuffle" />
-                    </ion-button>
+                    <div class="transport-row">
+                        <ion-button fill="clear" :color="player.isShuffle ? 'primary' : 'medium'"
+                            aria-label="Toggle shuffle" @click="player.toggleShuffle()">
+                            <ion-icon slot="icon-only" :icon="shuffle" />
+                        </ion-button>
 
-                    <ion-button fill="clear" color="dark" aria-label="Previous song" @click="player.prev()">
-                        <ion-icon slot="icon-only" :icon="playSkipBack" class="skip-icon" />
-                    </ion-button>
+                        <ion-button fill="clear" color="dark" aria-label="Previous song" @click="player.prev()">
+                            <ion-icon slot="icon-only" :icon="playSkipBack" class="skip-icon" />
+                        </ion-button>
 
-                    <ion-button shape="round" class="play-circle" aria-label="Play or pause"
-                        @click="player.togglePlay()">
-                        <ion-icon slot="icon-only" :icon="player.isPlaying ? pause : play" class="play-icon" />
-                    </ion-button>
+                        <ion-button shape="round" class="play-circle" aria-label="Play or pause"
+                            @click="player.togglePlay()">
+                            <ion-icon slot="icon-only" :icon="player.isPlaying ? pause : play" class="play-icon" />
+                        </ion-button>
 
-                    <ion-button fill="clear" color="dark" aria-label="Next song" @click="player.next()">
-                        <ion-icon slot="icon-only" :icon="playSkipForward" class="skip-icon" />
-                    </ion-button>
+                        <ion-button fill="clear" color="dark" aria-label="Next song" @click="player.next()">
+                            <ion-icon slot="icon-only" :icon="playSkipForward" class="skip-icon" />
+                        </ion-button>
 
-                    <ion-button fill="clear" class="repeat-btn"
-                        :color="player.repeatMode !== 'off' ? 'primary' : 'medium'"
-                        :aria-label="`Repeat mode: ${player.repeatMode}`" @click="player.cycleRepeat()">
-                        <ion-icon slot="icon-only" :icon="repeat" />
-                        <span v-if="player.repeatMode === 'one'" class="repeat-one-badge">
-                            1
-                        </span>
-                    </ion-button>
+                        <ion-button fill="clear" class="repeat-btn"
+                            :color="player.repeatMode !== 'off' ? 'primary' : 'medium'"
+                            :aria-label="`Repeat mode: ${player.repeatMode}`" @click="player.cycleRepeat()">
+                            <ion-icon slot="icon-only" :icon="repeat" />
+                            <span v-if="player.repeatMode === 'one'" class="repeat-one-badge">
+                                1
+                            </span>
+                        </ion-button>
+                    </div>
+
+                    <div class="extra-row">
+                        <ion-button fill="clear" size="small" :color="player.playbackRate !== 1 ? 'primary' : 'medium'"
+                            @click="openSpeedPicker">
+                            <ion-icon slot="start" :icon="speedometerOutline" />
+                            {{ player.playbackRate }}x
+                        </ion-button>
+
+                        <ion-button fill="clear" size="small"
+                            :color="player.sleepTimerMode !== 'off' ? 'primary' : 'medium'"
+                            @click="openSleepTimerPicker">
+                            <ion-icon slot="start" :icon="moonOutline" />
+                            {{ sleepTimerLabel }}
+                        </ion-button>
+                    </div>
                 </div>
             </div>
         </ion-content>
     </ion-modal>
+
+    <QueueModal :is-open="isQueueOpen" @close="isQueueOpen = false" />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch } from "vue";
 import {
     IonModal,
     IonHeader,
@@ -94,7 +119,9 @@ import {
     IonButton,
     IonContent,
     IonIcon,
-} from '@ionic/vue'
+    actionSheetController,
+    type ActionSheetButton,
+} from "@ionic/vue";
 import {
     chevronDown,
     musicalNotes,
@@ -104,69 +131,138 @@ import {
     playSkipForward,
     shuffle,
     repeat,
-} from 'ionicons/icons'
-import { usePlayerStore } from '../stores/player'
-import { formatTime } from '../utils/format'
+    listOutline,
+    speedometerOutline,
+    moonOutline,
+} from "ionicons/icons";
+import { PLAYBACK_RATES, usePlayerStore } from "../stores/player";
+import { formatTime } from "../utils/format";
+import QueueModal from "./QueueModal.vue";
 
 defineProps<{
-    isOpen: boolean
-}>()
+    isOpen: boolean;
+}>();
 
 const emit = defineEmits<{
-    (e: 'close'): void
-}>()
+    (e: "close"): void;
+}>();
 
-const player = usePlayerStore()
-const isSeeking = ref(false)
-const seekPreview = ref(0)
-const hasCoverError = ref(false)
+const player = usePlayerStore();
+const isSeeking = ref(false);
+const seekPreview = ref(0);
+const hasCoverError = ref(false);
+const isQueueOpen = ref(false);
 
 const sliderMax = computed(() =>
-    player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0
-)
+    player.duration > 0 && Number.isFinite(player.duration) ? player.duration : 0,
+);
 
 const displayTime = computed(() =>
-    isSeeking.value ? seekPreview.value : player.currentTime
-)
+    isSeeking.value ? seekPreview.value : player.currentTime,
+);
 
 const displayPercent = computed(() => {
-    if (sliderMax.value <= 0) return 0
-    return Math.min(100, Math.max(0, (displayTime.value / sliderMax.value) * 100))
-})
+    if (sliderMax.value <= 0) return 0;
+    return Math.min(100, Math.max(0, (displayTime.value / sliderMax.value) * 100));
+});
+
+const sleepTimerLabel = computed(() => {
+    if (player.sleepTimerMode === "timer") {
+        return formatTime(player.sleepTimerRemainingSec);
+    }
+    if (player.sleepTimerMode === "end-of-track") {
+        return "End of track";
+    }
+    return "Sleep";
+});
 
 watch(
     () => player.currentSong?.coverUrl,
     () => {
-        hasCoverError.value = false
-    }
-)
+        hasCoverError.value = false;
+    },
+);
 
 watch(
     () => player.currentSong?.id,
-    () => {
-        isSeeking.value = false
-        seekPreview.value = 0
-    }
-)
+    (id) => {
+        isSeeking.value = false;
+        seekPreview.value = 0;
+        if (!id) {
+            isQueueOpen.value = false;
+        }
+    },
+);
 
 function onSeekInput(event: Event) {
-    const value = Number((event.target as HTMLInputElement).value)
+    const value = Number((event.target as HTMLInputElement).value);
     if (Number.isFinite(value)) {
-        isSeeking.value = true
-        seekPreview.value = value
+        isSeeking.value = true;
+        seekPreview.value = value;
     }
 }
 
 function onSeekCommit(event: Event) {
-    const value = Number((event.target as HTMLInputElement).value)
-    isSeeking.value = false
+    const value = Number((event.target as HTMLInputElement).value);
+    isSeeking.value = false;
     if (Number.isFinite(value)) {
-        player.seek(value)
+        player.seek(value);
     }
 }
 
 function cancelSeeking() {
-    isSeeking.value = false
+    isSeeking.value = false;
+}
+
+async function openSpeedPicker() {
+    const buttons: ActionSheetButton[] = PLAYBACK_RATES.map((rate) => ({
+        text: rate === player.playbackRate ? `${rate}x (Active)` : `${rate}x`,
+        handler: () => {
+            player.setPlaybackRate(rate);
+        },
+    }));
+    buttons.push({ text: "Cancel", role: "cancel" });
+
+    const sheet = await actionSheetController.create({
+        header: "Playback Speed",
+        buttons,
+    });
+    await sheet.present();
+}
+
+async function openSleepTimerPicker() {
+    const minutePresets = [5, 15, 30, 45, 60];
+    const buttons: ActionSheetButton[] = minutePresets.map((mins) => ({
+        text: `${mins} minutes`,
+        handler: () => {
+            player.setSleepTimerMinutes(mins);
+        },
+    }));
+
+    buttons.push({
+        text: "End of current track",
+        handler: () => {
+            player.setSleepTimerEndOfTrack();
+        },
+    });
+
+    if (player.sleepTimerMode !== "off") {
+        buttons.push({
+            text: "Turn off timer",
+            role: "destructive",
+            handler: () => {
+                player.clearSleepTimer();
+            },
+        });
+    }
+
+    buttons.push({ text: "Cancel", role: "cancel" });
+
+    const sheet = await actionSheetController.create({
+        header: "Sleep Timer",
+        buttons,
+    });
+    await sheet.present();
 }
 </script>
 
@@ -183,11 +279,11 @@ function cancelSeeking() {
 .player-shell {
     position: relative;
     min-height: 100%;
-    padding: 20px 24px calc(32px + env(safe-area-inset-bottom));
+    padding: 20px 24px calc(28px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 24px;
+    gap: 20px;
     overflow: hidden;
     max-width: 480px;
     margin: 0 auto;
@@ -208,8 +304,7 @@ function cancelSeeking() {
 .artwork-wrap,
 .track-header,
 .player-error,
-.seek-section,
-.transport-row {
+.controls-group {
     position: relative;
     z-index: 1;
 }
@@ -263,6 +358,12 @@ function cancelSeeking() {
     font-size: 13px;
     text-align: center;
     color: var(--ion-color-danger);
+}
+
+.controls-group {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .seek-section {
@@ -372,5 +473,12 @@ function cancelSeeking() {
     align-items: center;
     justify-content: center;
     pointer-events: none;
+}
+
+.extra-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
 }
 </style>
