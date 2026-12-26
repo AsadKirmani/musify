@@ -160,7 +160,7 @@
               class="icon-btn"
               aria-label="Show lyrics"
               title="Lyrics"
-              @click="openPlayer('lyrics')"
+              @click="openPlayer()"
             >
               <ion-icon :icon="readerOutline" />
             </button>
@@ -203,7 +203,7 @@
               class="icon-btn icon-btn--tinted"
               aria-label="Expand player"
               title="Open full player"
-              @click="openPlayer('artwork')"
+              @click="openPlayer()"
             >
               <ion-icon :icon="expandOutline" />
             </button>
@@ -240,11 +240,7 @@
       </div>
     </footer>
 
-    <NowPlayingModal
-      :is-open="isSheetOpen"
-      :initial-view="sheetInitialView"
-      @close="isSheetOpen = false"
-    />
+    <NowPlayingModal :is-open="isSheetOpen" @close="isSheetOpen = false" />
     <QueueModal :is-open="isQueueOpen" @close="isQueueOpen = false" />
   </template>
 </template>
@@ -297,7 +293,6 @@ const isSeeking = ref(false);
 const seekPreview = ref(0);
 const hasCoverError = ref(false);
 const isSheetOpen = ref(false);
-const sheetInitialView = ref<"artwork" | "lyrics">("artwork");
 const isQueueOpen = ref(false);
 const coverPalette = ref<CoverPalette>(DEFAULT_COVER_PALETTE);
 
@@ -357,7 +352,7 @@ watch(
   },
 );
 
-function openPlayer(view: "artwork" | "lyrics") {
+function openPlayer() {
   sheetInitialView.value = view;
   isSheetOpen.value = true;
 }
