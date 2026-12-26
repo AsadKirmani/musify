@@ -35,6 +35,13 @@
   --lg-fill: #111113;
   --lg-wash-opacity: 0.16;
 
+  --lg-dyn-blur-opacity: 0.7;
+  --lg-dyn-tint-opacity: 0.36;
+  --lg-dyn-scrim: rgba(244, 244, 248, 0.56);
+  --lg-dyn-dock-scrim: rgba(255, 255, 255, 0.58);
+  --lg-panel-bg: rgba(255, 255, 255, 0.38);
+
+
   /* Legacy aliases so untouched files keep working */
   --musify-grad: #111113;
   --musify-grad-bar: #111113;
@@ -94,6 +101,13 @@
     --lg-track: rgba(255, 255, 255, 0.16);
     --lg-fill: #f5f5f7;
     --lg-wash-opacity: 0.28;
+
+    --lg-dyn-blur-opacity: 0.78;
+    --lg-dyn-tint-opacity: 0.56;
+    --lg-dyn-scrim: rgba(10, 10, 14, 0.34);
+    --lg-dyn-dock-scrim: rgba(18, 18, 22, 0.46);
+    --lg-panel-bg: rgba(26, 26, 32, 0.34);
+
 
     --musify-grad: #f5f5f7;
     --musify-grad-bar: #f5f5f7;
