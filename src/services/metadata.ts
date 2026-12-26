@@ -24,7 +24,7 @@ function titleFromFilename(fileName: string): string {
     .trim();
 }
 
-// ID3 track tags aksar "3/12" format mein hote hain — yahan sirf 3 nikaalte hain
+
 function parseTrackNumber(raw?: string): number | undefined {
   if (!raw) return undefined;
   const firstPart = raw.split("/")[0]?.trim() ?? "";

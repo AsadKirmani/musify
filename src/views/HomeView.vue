@@ -37,7 +37,7 @@
       </div>
 
       <div v-else-if="songs.length === 0" class="state-box">
-        <p>Abhi koi song upload nahi hua hai.</p>
+        <p>No songs have been uploaded yet.</p>
         <ion-button router-link="/upload" size="small">
           Upload First Song
         </ion-button>
@@ -51,7 +51,7 @@
 
       <ion-item v-else lines="none">
         <ion-label class="ion-text-center">
-          Koi song match nahi hua.
+          No matching songs found.
         </ion-label>
       </ion-item>
 
@@ -142,7 +142,7 @@ async function loadSongs(silent = false) {
     songs.value = await fetchSongs()
   } catch (err) {
     loadError.value =
-      err instanceof Error ? err.message : 'Songs load nahi ho paye.'
+      err instanceof Error ? err.message : 'Failed to load songs.'
   } finally {
     isLoading.value = false
   }
@@ -190,7 +190,7 @@ async function openSongActions(song: Song) {
 async function confirmDelete(song: Song) {
   const alert = await alertController.create({
     header: 'Delete song?',
-    message: `"${song.title}" Musify library se hat jayega.`,
+    message: `"${song.title}" will be removed from your Musify library.`,
     buttons: [
       { text: 'Cancel', role: 'cancel' },
       {
@@ -213,7 +213,7 @@ async function performDelete(song: Song) {
     await showToast(`"${song.title}" deleted.`, 'success')
   } catch (err) {
     const msg =
-      err instanceof Error ? err.message : 'Song delete nahi ho paya.'
+      err instanceof Error ? err.message : 'Failed to delete song.'
     await showToast(msg, 'danger')
   }
 }

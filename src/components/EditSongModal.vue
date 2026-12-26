@@ -115,7 +115,7 @@ async function handleSave() {
     const cleanYear = year.value.trim().slice(0, 10)
 
     if (!cleanTitle) {
-        errorMessage.value = 'Song title required hai.'
+        errorMessage.value = 'Song title is required.'
         return
     }
 
@@ -124,7 +124,7 @@ async function handleSave() {
     if (trimmedTrack !== '') {
         const num = Number(trimmedTrack)
         if (!Number.isInteger(num) || num < 0 || num > 9999) {
-            errorMessage.value = 'Track number 0 se 9999 ke beech integer hona chahiye.'
+            errorMessage.value = "Track number must be an integer between 0 and 9999."
             return
         }
         parsedTrack = num
@@ -161,7 +161,7 @@ async function handleSave() {
         emit('saved', updatedSong)
     } catch (err) {
         errorMessage.value =
-            err instanceof Error ? err.message : 'Song update nahi ho paya.'
+            err instanceof Error ? err.message : 'Failed to update song.'
     } finally {
         isSaving.value = false
     }

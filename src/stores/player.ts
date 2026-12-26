@@ -11,11 +11,9 @@ export const usePlayerStore = defineStore("player", () => {
   const audio = new Audio();
   audio.preload = "metadata";
 
-  // Queue aur track state
   const queue = ref<Song[]>([]);
   const currentIndex = ref(-1);
 
-  // Playback state
   const isPlaying = ref(false);
   const currentTime = ref(0);
   const duration = ref(0);
@@ -23,7 +21,6 @@ export const usePlayerStore = defineStore("player", () => {
   const repeatMode = ref<RepeatMode>("off");
   const errorMessage = ref("");
 
-  // Derived values
   const currentSong = computed<Song | null>(() => {
     return queue.value[currentIndex.value] ?? null;
   });
@@ -53,7 +50,6 @@ export const usePlayerStore = defineStore("player", () => {
           : [],
       });
     } catch {
-      // Unsupported artwork/metadata quirks safely ignore karein
     }
   }
 
@@ -87,7 +83,6 @@ export const usePlayerStore = defineStore("player", () => {
         position: Math.min(Math.max(audio.currentTime, 0), audio.duration),
       });
     } catch {
-      // Kuch older browsers setPositionState throw kar sakte hain
     }
   }
 
@@ -118,7 +113,7 @@ export const usePlayerStore = defineStore("player", () => {
       }
       isPlaying.value = false;
       errorMessage.value =
-        "Is song ko play nahi kar paye. Link ya network check karo.";
+        "Could not play this song. Please check the link or your network.";
       syncMediaSessionPlaybackState();
     }
   }
@@ -167,7 +162,6 @@ export const usePlayerStore = defineStore("player", () => {
     syncMediaSessionPosition();
   }
 
-  // Audio events (single source of truth)
   audio.addEventListener("play", () => {
     isPlaying.value = true;
     syncMediaSessionPlaybackState();
@@ -205,11 +199,10 @@ export const usePlayerStore = defineStore("player", () => {
   audio.addEventListener("error", () => {
     if (!audio.src) return;
     isPlaying.value = false;
-    errorMessage.value = "Audio load karne mein problem aayi.";
+    errorMessage.value = "Failed to load audio.";
     syncMediaSessionPlaybackState();
   });
 
-  // Lockscreen & Bluetooth Media Session action handlers
   if (hasMediaSession) {
     const safeRegister = (
       action: MediaSessionAction,
@@ -218,7 +211,7 @@ export const usePlayerStore = defineStore("player", () => {
       try {
         navigator.mediaSession.setActionHandler(action, handler);
       } catch {
-        // Browser yeh action support nahi karta
+  
       }
     };
 
@@ -280,7 +273,7 @@ export const usePlayerStore = defineStore("player", () => {
         await audio.play();
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        errorMessage.value = "Playback resume nahi ho paya.";
+        errorMessage.value = "Could not resume playback.";
       }
     } else {
       audio.pause();

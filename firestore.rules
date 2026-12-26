@@ -2,19 +2,6 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Assumed Data Model — Collection: songs/{songId}
-    // - title: string (required, 1..150)
-    // - artist: string (required, 1..150)
-    // - album: string (required, 0..150)
-    // - year: string (optional, <= 10)
-    // - trackNumber: number (optional, 0..9999)
-    // - durationSeconds: number (required, 0..86400)
-    // - audioUrl: string (required, https://, <= 1000)
-    // - audioPublicId: string (required, 1..300)
-    // - coverUrl: string (optional, https://, <= 1000)
-    // - coverPublicId: string (optional, <= 300)
-    // - ownerId: string (required, auth.uid, immutable)
-    // - createdAt: timestamp (required, server time on create, immutable)
 
     function isAuthenticated() {
       return request.auth != null;
@@ -59,8 +46,6 @@ service cloud.firestore {
     }
 
     match /songs/{songId} {
-      // Koi bhi user songs sun sakta hai; private library chahiye to `if isAuthenticated();` kar dein
-      allow read: if true;
 
       allow create: if isAuthenticated()
         && isValidSong(request.resource.data)

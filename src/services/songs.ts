@@ -97,27 +97,27 @@ export async function uploadSong(
   const year = input.year.trim().slice(0, 10);
 
   if (!input.ownerId) {
-    throw new Error("Song upload karne ke liye pehle login karo.");
+    throw new Error("Please log in to upload a song.");
   }
   if (!title || title.length > 150) {
-    throw new Error("Title 1 se 150 characters ke beech hona chahiye.");
+    throw new Error("Title must be between 1 and 150 characters.");
   }
   if (artist.length > 150) {
-    throw new Error("Artist name max 150 characters ho sakta hai.");
+    throw new Error("Artist name must be 150 characters or fewer.");
   }
   if (album.length > 150) {
-    throw new Error("Album name max 150 characters ho sakta hai.");
+    throw new Error("Album name must be 150 characters or fewer.");
   }
   if (input.audioFile.size > MAX_AUDIO_BYTES) {
-    throw new Error("Audio file 20 MB se chhoti honi chahiye.");
+    throw new Error("Audio file must be 20 MB or smaller.");
   }
   if (input.coverFile && input.coverFile.size > MAX_COVER_BYTES) {
-    throw new Error("Cover image 5 MB se chhoti honi chahiye.");
+    throw new Error("Cover image must be 5 MB or smaller.");
   }
 
   const hasCover = Boolean(input.coverFile);
 
-  // 1. Audio upload (Cloudinary MP3/M4A ko 'video' resource type mein rakhta hai)
+
   onProgress?.("Uploading audio...", 0);
   const audioResult = await uploadToCloudinary(
     input.audioFile,
@@ -128,7 +128,6 @@ export async function uploadSong(
     },
   );
 
-  // 2. Optional cover image upload
   let coverResult: { url: string; publicId: string } | null = null;
   if (input.coverFile) {
     onProgress?.("Uploading cover...", 85);
@@ -138,7 +137,6 @@ export async function uploadSong(
     });
   }
 
-  // Local duration fail hua ho to Cloudinary ke returned duration ko fallback banate hain
   const rawDuration =
     input.durationSeconds > 0
       ? input.durationSeconds
@@ -148,7 +146,6 @@ export async function uploadSong(
       ? Math.min(Math.round(rawDuration), 86400)
       : 0;
 
-  // 3. Firestore document payload (strictly matches firestore.rules)
   onProgress?.("Saving song...", 100);
   const payload: Record<string, unknown> = {
     title,
@@ -199,13 +196,13 @@ export async function updateSong(
   const year = input.year.trim().slice(0, 10);
 
   if (!title || title.length > 150) {
-    throw new Error("Title 1 se 150 characters ke beech hona chahiye.");
+    throw new Error("Title must be between 1 and 150 characters.");
   }
   if (artist.length > 150) {
-    throw new Error("Artist name max 150 characters ho sakta hai.");
+    throw new Error("Artist name must be 150 characters or fewer.");
   }
   if (album.length > 150) {
-    throw new Error("Album name max 150 characters ho sakta hai.");
+    throw new Error("Album name must be 150 characters or fewer.");
   }
 
   const updates: Record<string, unknown> = {
@@ -221,7 +218,7 @@ export async function updateSong(
       input.trackNumber < 0 ||
       input.trackNumber > 9999
     ) {
-      throw new Error("Track number 0 se 9999 ke beech integer hona chahiye.");
+      throw new Error("Track number must be an integer between 0 and 9999.");
     }
     updates.trackNumber = input.trackNumber;
   } else {
@@ -234,7 +231,7 @@ export async function updateSong(
 export async function deleteSong(songId: string): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
-    throw new Error("Song delete karne ke liye pehle login karo.");
+    throw new Error("Please log in to delete a song.");
   }
 
   const apiBaseUrl = String(import.meta.env.VITE_DELETE_API_URL ?? "")
@@ -242,7 +239,7 @@ export async function deleteSong(songId: string): Promise<void> {
     .replace(/\/+$/, "");
 
   if (!apiBaseUrl) {
-    throw new Error("Delete API URL configured nahi hai.");
+    throw new Error("Delete API URL is not configured.");
   }
 
   const idToken = await currentUser.getIdToken();
@@ -259,12 +256,11 @@ export async function deleteSong(songId: string): Promise<void> {
   try {
     data = (await response.json()) as { ok?: boolean; error?: string };
   } catch {
-    // Non-JSON error fallback
   }
 
   if (!response.ok || !data.ok) {
     throw new Error(
-      data.error || `Delete fail ho gaya (HTTP ${response.status}).`,
+      data.error || `Delete failed (HTTP ${response.status}).`,
     );
   }
 }

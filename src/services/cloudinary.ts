@@ -27,7 +27,7 @@ export function uploadToCloudinary(
 
   if (!cloudName || !uploadPreset) {
     return Promise.reject(
-      new Error("Cloudinary environment variables missing hain."),
+      new Error("Cloudinary environment variables are missing."),
     );
   }
 
@@ -51,21 +51,18 @@ export function uploadToCloudinary(
       try {
         data = JSON.parse(xhr.responseText) as CloudinaryApiResponse;
       } catch {
-        // Non-JSON response fallback
       }
 
       if (xhr.status < 200 || xhr.status >= 300) {
         const message =
-          data.error?.message || `Upload fail ho gaya (HTTP ${xhr.status}).`;
+          data.error?.message || `Upload failed (HTTP ${xhr.status}).`;
         reject(new Error(message));
         return;
       }
 
       if (!data.secure_url || !data.public_id) {
         reject(
-          new Error(
-            "Cloudinary response mein secure_url ya public_id nahi mila.",
-          ),
+          new Error("Cloudinary response is missing secure_url or public_id."),
         );
         return;
       }
@@ -82,11 +79,11 @@ export function uploadToCloudinary(
     };
 
     xhr.onerror = () => {
-      reject(new Error("Network error: Cloudinary se connect nahi ho paya."));
+      reject(new Error("Network error: Could not connect to Cloudinary."));
     };
 
     xhr.onabort = () => {
-      reject(new Error("Upload cancel ho gaya."));
+      reject(new Error("Upload was cancelled."));
     };
 
     xhr.send(formData);

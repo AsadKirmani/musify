@@ -220,13 +220,13 @@ async function onAudioSelected(event: Event) {
     errorMessage.value = ''
 
     if (!isSupportedAudioFile(file)) {
-        errorMessage.value = 'Sirf audio file (MP3, M4A, WAV, OGG, etc.) select karo.'
+        errorMessage.value = 'Please select a valid audio file (MP3, M4A, WAV, OGG, etc.).'
         input.value = ''
         return
     }
 
     if (file.size > MAX_AUDIO_BYTES) {
-        errorMessage.value = 'Audio file 20 MB se chhoti honi chahiye.'
+        errorMessage.value = 'Audio file must be 20 MB or smaller.'
         input.value = ''
         return
     }
@@ -245,7 +245,7 @@ async function onAudioSelected(event: Event) {
         durationSeconds.value = metadata.durationSeconds
         setCoverPreview(metadata.coverBlob)
     } catch {
-        errorMessage.value = 'Metadata padhne mein dikkat aayi, fields manually bhar do.'
+        errorMessage.value = 'Could not read audio metadata. Please fill in the fields manually.'
     } finally {
         isReadingMetadata.value = false
     }
@@ -259,13 +259,13 @@ function onCoverSelected(event: Event) {
     errorMessage.value = ''
 
     if (!file.type.startsWith('image/')) {
-        errorMessage.value = 'Cover ke liye valid image file select karo.'
+        errorMessage.value = 'Please select a valid image file for the cover.'
         input.value = ''
         return
     }
 
     if (file.size > MAX_COVER_BYTES) {
-        errorMessage.value = 'Cover image 5 MB se chhoti honi chahiye.'
+        errorMessage.value = 'Cover image must be 5 MB or smaller.'
         input.value = ''
         return
     }
@@ -283,12 +283,12 @@ async function handleUpload() {
     }
 
     if (!selectedAudio.value) {
-        errorMessage.value = 'Pehle ek audio file select karo.'
+        errorMessage.value = 'Please select an audio file first.'
         return
     }
 
     if (!title.value.trim()) {
-        errorMessage.value = 'Song title required hai.'
+        errorMessage.value = 'Song title is required.'
         return
     }
 
@@ -297,7 +297,7 @@ async function handleUpload() {
     if (trimmedTrack) {
         const num = Number(trimmedTrack)
         if (!Number.isInteger(num) || num < 0 || num > 9999) {
-            errorMessage.value = 'Track number 0 se 9999 ke beech integer hona chahiye.'
+            errorMessage.value = 'Track number must be an integer between 0 and 9999.'
             return
         }
         parsedTrack = num
@@ -337,7 +337,7 @@ async function handleUpload() {
         await router.replace('/')
     } catch (err) {
         errorMessage.value =
-            err instanceof Error ? err.message : 'Upload fail ho gaya. Dobara try karo.'
+            err instanceof Error ? err.message : 'Upload failed. Please try again.'
     } finally {
         isUploading.value = false
     }

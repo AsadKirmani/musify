@@ -27,7 +27,6 @@ const router = createRouter({
   routes,
 });
 
-// useAuthStore() hamesha beforeEach ke andar call karein (top-level par nahi), taaki Pinia ready ho
 router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   await authStore.waitUntilReady();

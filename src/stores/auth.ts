@@ -12,20 +12,20 @@ import { auth } from "../lib/firebase";
 
 function getAuthErrorMessage(error: unknown): string {
   if (!(error instanceof FirebaseError)) {
-    return "Kuch galat ho gaya. Dobara try karo.";
+    return "Something went wrong. Please try again.";
   }
 
   switch (error.code) {
     case "auth/popup-closed-by-user":
-      return "Login popup band ho gaya. Dobara try karo.";
+      return "Login popup was closed. Please try again."
     case "auth/cancelled-popup-request":
       return "";
     case "auth/popup-blocked":
-      return "Browser ne popup block kar diya. Popups allow karke dobara try karo.";
+      return "Your browser blocked the login popup. Please allow popups and try again."
     case "auth/unauthorized-domain":
-      return "Yeh domain Firebase Auth ke Authorized domains mein added nahi hai.";
+      return "This domain is not listed under Authorized Domains in Firebase Auth."
     case "auth/network-request-failed":
-      return "Network error: internet connection check karo.";
+      return "Network error: Please check your internet connection."
     default:
       return error.message;
   }

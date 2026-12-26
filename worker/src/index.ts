@@ -95,7 +95,6 @@ async function destroyCloudinaryAsset(
   env: Env,
 ): Promise<string> {
   const timestamp = String(Math.floor(Date.now() / 1000));
-  // Cloudinary signs parameters sorted alphabetically with api_secret appended directly
   const stringToSign = `invalidate=true&public_id=${publicId}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
   const signature = await sha1Hex(stringToSign);
 
@@ -118,7 +117,6 @@ async function destroyCloudinaryAsset(
   try {
     data = (await response.json()) as CloudinaryDestroyResponse;
   } catch {
-    // Non-JSON response fallback
   }
 
   if (!response.ok) {
@@ -212,7 +210,6 @@ export default {
 
     const firestoreDocUrl = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/songs/${encodeURIComponent(songId)}`;
 
-    // 1. Read song from Firestore (enforces Firestore rules too)
     const docRes = await fetch(firestoreDocUrl, {
       headers: { Authorization: `Bearer ${idToken}` },
     });
@@ -241,7 +238,6 @@ export default {
     const audioPublicId = docData.fields?.audioPublicId?.stringValue ?? "";
     const coverPublicId = docData.fields?.coverPublicId?.stringValue ?? "";
 
-    // 2. Delete Cloudinary assets (audio first, then optional cover)
     let audioResult = "skipped";
     let coverResult = "skipped";
 
@@ -258,7 +254,6 @@ export default {
       return jsonResponse({ error: message }, 502, corsHeaders);
     }
 
-    // 3. Delete Firestore document (rules re-verify owner)
     const deleteRes = await fetch(firestoreDocUrl, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${idToken}` },
